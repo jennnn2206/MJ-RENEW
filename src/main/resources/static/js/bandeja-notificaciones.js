@@ -5,20 +5,25 @@
         const buscar = nombre => panel.querySelector(`[data-notificaciones-${nombre}]`);
         const lista = buscar('lista');
         const estado = buscar('estado');
-        let pagina = 0, cargando = false, sesionVigente = true;
+        let pagina = 0, cargando = false, sesionVigente = true, recargaPendiente = false;
         const usuario = await Auth.actualizarDesdeServidor();
         if (!usuario) return;
         panel.hidden = false;
 
         function limpiar() {
             sesionVigente = false;
+            recargaPendiente = false;
             lista.replaceChildren();
             buscar('contador').textContent = '0 sin leer';
             panel.hidden = true;
         }
 
         async function cargar() {
-            if (cargando) return;
+            if (!sesionVigente) return;
+            if (cargando) {
+                recargaPendiente = true;
+                return;
+            }
             cargando = true;
             estado.textContent = 'Cargando notificaciones…';
             try {
@@ -30,8 +35,8 @@
                 if (!sesionVigente) return;
                 if (pagina > 0 && !datos.content.length) {
                     pagina = Math.max(0, datos.totalPages - 1);
-                    cargando = false;
-                    return cargar();
+                    recargaPendiente = true;
+                    return;
                 }
                 buscar('contador').textContent = `${resumen.noLeidas} sin leer`;
                 lista.replaceChildren();
@@ -77,7 +82,13 @@
             } catch (error) {
                 if (error.status === 401 || error.status === 403) limpiar();
                 estado.textContent = error.message;
-            } finally { cargando = false; }
+            } finally {
+                cargando = false;
+                if (recargaPendiente && sesionVigente) {
+                    recargaPendiente = false;
+                    await cargar();
+                }
+            }
         }
 
         buscar('actualizar').addEventListener('click', cargar);

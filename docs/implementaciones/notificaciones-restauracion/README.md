@@ -129,3 +129,11 @@ Se prueban los cuatro servicios reales y sus destinatarios; avances distintos; c
 También se ejecutó una comprobación con Node del JavaScript real: carga autenticada, texto sin HTML, contador, detalle, marca de lectura y limpieza al cambiar de cuenta. El correo fue simulado; no se enviaron mensajes reales. La prueba de cola usa un reloj anterior a la creación del módulo para no reservar notificaciones reales del desarrollo; la prueba del listener sustituye el procesador de correo.
 
 Commit sugerido: `feat(notificaciones): registrar avisos de restauración según RF-027`.
+
+## Ajuste del 28 de noviembre de 2026
+
+Se corrigió un refresco perdido al marcar un aviso como leído mientras ya se actualizaba la bandeja. Ahora las solicitudes coincidentes se agrupan en una recarga posterior, para que el contador y el estado de lectura reflejen la operación. La recuperación de una página vacía también utiliza esa recarga y el cambio de cuenta cancela los pendientes.
+
+Validado con Node sobre el JavaScript real: reproducción del contador obsoleto en la versión anterior; actualización correcta en la nueva; una sola recarga adicional para varias solicitudes; cancelación al cambiar de cuenta; y retorno a una página válida sin cargas de listado simultáneas.
+
+Commit sugerido: `fix(notificaciones): conservar el refresco al marcar avisos como leídos`.
