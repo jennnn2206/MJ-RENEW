@@ -13,7 +13,7 @@ Implementación del 25 de noviembre de 2026. Fuente de negocio: RF-027 del ERS, 
 
 Cada aviso queda disponible en la bandeja al confirmar la operación, aunque el navegador esté cerrado. Los destinatarios y las referencias se obtienen de las entidades del negocio. El cliente no puede publicar avisos arbitrarios ni escoger otro destinatario por la API.
 
-Este bloque no incorpora todavía las notificaciones de pagos, catálogo, traslados, disputas ni recordatorios. Tampoco incorpora mensajería, excluida del MVP. No completa por sí solo todo RF-027.
+El primer bloque no incorpora las notificaciones de pagos, catálogo, traslados, disputas ni recordatorios. La ampliación del 29 de noviembre conecta el pago de restauración confirmado para propietario y restaurador; está documentada en [PAGO_RESTAURACION.md](PAGO_RESTAURACION.md). Los demás eventos siguen pendientes. La mensajería está excluida del MVP.
 
 ## Persistencia y transacciones
 

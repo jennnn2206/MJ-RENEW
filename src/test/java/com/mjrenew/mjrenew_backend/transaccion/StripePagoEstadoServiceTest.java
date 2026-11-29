@@ -18,6 +18,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
+import com.mjrenew.mjrenew_backend.nucleo.notificacion.NotificacionRestauracionEmitida;
+import com.mjrenew.mjrenew_backend.nucleo.notificacion.TipoNotificacion;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -32,6 +35,7 @@ class StripePagoEstadoServiceTest {
     @Mock AntiguedadRepository antiguedades;
     @Mock CatalogoAntiguedadRepository catalogos;
     @Mock LiberacionPropietarioService liberacionPropietarioService;
+    @Mock ApplicationEventPublisher eventos;
     StripePagoEstadoService servicio;
     TransaccionBancaria transaccion;
     Antiguedad antiguedad;
@@ -40,11 +44,14 @@ class StripePagoEstadoServiceTest {
     @BeforeEach
     void preparar() {
         servicio = new StripePagoEstadoService(transacciones, antiguedades, catalogos,
-                liberacionPropietarioService, "sk_test_fake");
+                liberacionPropietarioService, eventos, "sk_test_fake");
         sesionId = "cs_test_" + UUID.randomUUID();
         antiguedad = new Antiguedad();
         antiguedad.setAntiguedadesId(UUID.randomUUID());
         antiguedad.setEstadoActualAntiguedad(EstadoAntiguedad.PRESUPUESTO_PRESENTADO);
+        var propietario = new Usuario(); propietario.setUsuariosId(UUID.randomUUID());
+        var restaurador = new Usuario(); restaurador.setUsuariosId(UUID.randomUUID());
+        antiguedad.setPropietario(propietario); antiguedad.setRestaurador(restaurador);
         transaccion = new TransaccionBancaria();
         transaccion.setTransaccionId(UUID.randomUUID());
         transaccion.setTipoTransaccion(TipoTransaccion.PAGO_RESTAURACION);
@@ -76,6 +83,12 @@ class StripePagoEstadoServiceTest {
         assertEquals(EstadoAntiguedad.PAGO_EN_ESCROW, antiguedad.getEstadoActualAntiguedad());
         assertNotNull(transaccion.getProcesadaEnTransaccion());
         verifyNoInteractions(liberacionPropietarioService);
+        verify(eventos).publishEvent(new NotificacionRestauracionEmitida(
+                TipoNotificacion.PAGO_RESTAURACION_CONFIRMADO_PROPIETARIO, antiguedad.getAntiguedadesId(),
+                transaccion.getTransaccionId(), antiguedad.getPropietario().getUsuariosId()));
+        verify(eventos).publishEvent(new NotificacionRestauracionEmitida(
+                TipoNotificacion.PAGO_RESTAURACION_CONFIRMADO_RESTAURADOR, antiguedad.getAntiguedadesId(),
+                transaccion.getTransaccionId(), antiguedad.getRestaurador().getUsuariosId()));
     }
 
     @Test
@@ -119,6 +132,7 @@ class StripePagoEstadoServiceTest {
         antiguedad.setEstadoActualAntiguedad(EstadoAntiguedad.PAGO_EN_ESCROW);
         servicio.confirmar(correcta());
         assertEquals(EstadoAntiguedad.PAGO_EN_ESCROW, antiguedad.getEstadoActualAntiguedad());
+        verifyNoInteractions(eventos);
     }
 
     @Test
@@ -135,6 +149,7 @@ class StripePagoEstadoServiceTest {
 
         verify(liberacionPropietarioService).registrarPendiente(transaccion);
         assertEquals(EstadoTransaccion.EXITOSA, transaccion.getEstadoTransaccion());
+        verifyNoInteractions(eventos);
     }
 
     @Test
@@ -171,6 +186,7 @@ class StripePagoEstadoServiceTest {
         assertEquals(EstadoAntiguedad.VENTA_COMPLETADA, antiguedad.getEstadoActualAntiguedad());
         assertFalse(catalogo.getActivaCatalogo());
         verify(liberacionPropietarioService).registrarPendiente(transaccion);
+        verifyNoInteractions(eventos);
     }
 
     @Test
