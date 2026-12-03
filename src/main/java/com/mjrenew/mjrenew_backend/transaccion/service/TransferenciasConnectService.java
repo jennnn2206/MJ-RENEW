@@ -3,6 +3,8 @@ package com.mjrenew.mjrenew_backend.transaccion.service;
 import com.mjrenew.mjrenew_backend.administrador.repository.DisputaAntiguedadRepository;
 import com.mjrenew.mjrenew_backend.nucleo.enums.EstadoTransaccion;
 import com.mjrenew.mjrenew_backend.nucleo.enums.TipoTransaccion;
+import com.mjrenew.mjrenew_backend.nucleo.notificacion.NotificacionRestauracionEmitida;
+import com.mjrenew.mjrenew_backend.nucleo.notificacion.TipoNotificacion;
 import com.mjrenew.mjrenew_backend.propietario.repository.CuentaStripeConectadaRepository;
 import com.mjrenew.mjrenew_backend.transaccion.entity.TransaccionBancaria;
 import com.mjrenew.mjrenew_backend.transaccion.repository.TransaccionBancariaRepository;
@@ -15,6 +17,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -36,11 +39,13 @@ public class TransferenciasConnectService {
     private final StripeCargoRealService cargos;
     private final StripeCargoRegistroService registro;
     private final TransactionTemplate tx;
+    private final ApplicationEventPublisher eventos;
     private final String clave;
 
     public TransferenciasConnectService(TransaccionBancariaRepository pagos, DisputaAntiguedadRepository disputas,
             CuentaStripeConectadaRepository cuentas, StripeConnectService connect, StripeCargoRealService cargos,
-            StripeCargoRegistroService registro, TransactionTemplate tx, @Value("${stripe.secret-key}") String clave) {
+            StripeCargoRegistroService registro, TransactionTemplate tx, ApplicationEventPublisher eventos,
+            @Value("${stripe.secret-key}") String clave) {
         this.pagos = pagos;
         this.disputas = disputas;
         this.cuentas = cuentas;
@@ -48,6 +53,7 @@ public class TransferenciasConnectService {
         this.cargos = cargos;
         this.registro = registro;
         this.tx = tx;
+        this.eventos = eventos;
         this.clave = clave;
     }
 
@@ -137,6 +143,17 @@ public class TransferenciasConnectService {
                 actual.setReferenciaStripeTransaccion(transferencia.getId());
                 actual.setEstadoTransaccion(EstadoTransaccion.EXITOSA);
                 actual.setProcesadaEnTransaccion(OffsetDateTime.now());
+                if (actual.getTipoTransaccion() == TipoTransaccion.LIBERACION_RESTAURADOR) {
+                    // RF-019/RF-027: guardar el desglose confirmado junto con el estado de la liberación.
+                    var mensaje = TipoNotificacion.PAGO_LIBERADO_RESTAURADOR.mensaje()
+                            + "\nMonto total: $" + actual.getMontoBrutoMxnTransaccion().toPlainString() + " MXN."
+                            + "\nComisión MJ Renew: $" + actual.getComisionMjrenewMxn().toPlainString() + " MXN."
+                            + "\nCargo Stripe: $" + actual.getCargoStripeMxn().toPlainString() + " MXN."
+                            + "\nNeto transferido: $" + actual.getMontoNetoRestauradorMxn().toPlainString() + " MXN.";
+                    eventos.publishEvent(new NotificacionRestauracionEmitida(TipoNotificacion.PAGO_LIBERADO_RESTAURADOR,
+                            actual.getAntiguedad().getAntiguedadesId(), actual.getTransaccionId(),
+                            actual.getBeneficiario().getUsuariosId(), mensaje));
+                }
             }
         });
     }

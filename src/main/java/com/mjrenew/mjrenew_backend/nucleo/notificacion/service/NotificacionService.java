@@ -29,7 +29,7 @@ public class NotificacionService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void registrar(NotificacionRestauracionEmitida evento) {
         notificaciones.insertarSiFalta(UUID.randomUUID(), evento.destinatarioId(), evento.antiguedadId(),
-                evento.referenciaId(), evento.tipo().name(), evento.tipo().titulo(), evento.tipo().mensaje(), OffsetDateTime.now(clock));
+                evento.referenciaId(), evento.tipo().name(), evento.tipo().titulo(), evento.mensaje(), OffsetDateTime.now(clock));
     }
 
     @Transactional(readOnly = true)

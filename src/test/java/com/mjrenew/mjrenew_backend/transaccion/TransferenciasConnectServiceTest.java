@@ -19,6 +19,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.context.ApplicationEventPublisher;
+import com.mjrenew.mjrenew_backend.nucleo.notificacion.NotificacionRestauracionEmitida;
+import com.mjrenew.mjrenew_backend.nucleo.notificacion.TipoNotificacion;
 
 import java.math.BigDecimal;
 import java.util.*;
@@ -31,11 +34,12 @@ class TransferenciasConnectServiceTest {
     private final CuentaStripeConectadaRepository cuentas = mock();
     private final StripeConnectService connect = mock();
     private final StripeCargoRealService cargos = mock();
+    private final ApplicationEventPublisher eventos = mock();
     private final UUID id = UUID.randomUUID();
     private final TransaccionBancaria liberacion = new TransaccionBancaria();
     private final TransferenciasConnectService servicio = new TransferenciasConnectService(pagos, disputas,
             cuentas, connect, cargos, new StripeCargoRegistroService(pagos, "sk_test_demo"),
-            new TransactionTemplate(mock(PlatformTransactionManager.class)), "sk_test_demo");
+            new TransactionTemplate(mock(PlatformTransactionManager.class)), eventos, "sk_test_demo");
 
     @BeforeEach
     void preparar() throws Exception {
@@ -79,6 +83,7 @@ class TransferenciasConnectServiceTest {
             servicio.reintentarPendientes();
             stripe.verifyNoInteractions();
             assertNull(liberacion.getPrimerIntentoTransferencia());
+            verifyNoInteractions(eventos);
         }
     }
 
@@ -110,6 +115,7 @@ class TransferenciasConnectServiceTest {
             assertEquals(new BigDecimal("89.25"), liberacion.getMontoNetoPropietarioMxn());
             assertNull(liberacion.getMontoNetoRestauradorMxn());
             assertEquals(EstadoTransaccion.EXITOSA, liberacion.getEstadoTransaccion());
+            verifyNoInteractions(eventos);
         }
     }
 
@@ -139,10 +145,17 @@ class TransferenciasConnectServiceTest {
             stripe.when(() -> Transfer.list(any(TransferListParams.class), any(RequestOptions.class))).thenReturn(lista);
             servicio.reintentarPendientes();
             assertEquals(EstadoTransaccion.PENDIENTE, liberacion.getEstadoTransaccion());
+            verifyNoInteractions(eventos);
             servicio.reintentarPendientes();
             assertEquals(EstadoTransaccion.EXITOSA, liberacion.getEstadoTransaccion());
             assertEquals("tr_confirmada", liberacion.getReferenciaStripeTransaccion());
             assertNull(liberacion.getMontoNetoPropietarioMxn());
+            verify(eventos).publishEvent(argThat((NotificacionRestauracionEmitida aviso) ->
+                    aviso.tipo() == TipoNotificacion.PAGO_LIBERADO_RESTAURADOR
+                            && aviso.referenciaId().equals(id)
+                            && aviso.destinatarioId().equals(liberacion.getBeneficiario().getUsuariosId())
+                            && aviso.mensaje().contains("Neto transferido: $89.25 MXN.")));
+            verifyNoMoreInteractions(eventos);
             stripe.verify(() -> Transfer.create(any(TransferCreateParams.class), any(RequestOptions.class)), times(1));
         }
     }

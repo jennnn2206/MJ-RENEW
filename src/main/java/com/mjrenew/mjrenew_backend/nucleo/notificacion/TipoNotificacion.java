@@ -12,7 +12,9 @@ public enum TipoNotificacion {
     PAGO_COMPRADOR_CONFIRMADO("Pago de comprador confirmado",
             "El pago de la compra de tu antigüedad fue confirmado. La transferencia del dinero a tu cuenta se procesa por separado."),
     ANTIGUEDAD_PUBLICADA_CATALOGO("Antigüedad publicada en catálogo",
-            "Tu antigüedad ya está publicada y disponible para compra en el catálogo de MJ Renew.");
+            "Tu antigüedad ya está publicada y disponible para compra en el catálogo de MJ Renew."),
+    PAGO_LIBERADO_RESTAURADOR("Pago de restauración liberado",
+            "El pago de tu restauración fue transferido a tu cuenta conectada de Stripe.");
 
     private final String titulo;
     private final String mensaje;
@@ -21,6 +23,7 @@ public enum TipoNotificacion {
     public String mensaje() { return mensaje; }
     public String rutaPanel() {
         return this == ANTIGUEDAD_ASIGNADA || this == PAGO_RESTAURACION_CONFIRMADO_RESTAURADOR
+                || this == PAGO_LIBERADO_RESTAURADOR
                 ? "/restaurador" : "/propietario";
     }
 }
