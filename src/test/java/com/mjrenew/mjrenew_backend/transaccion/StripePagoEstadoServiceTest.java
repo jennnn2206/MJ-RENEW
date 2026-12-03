@@ -186,7 +186,10 @@ class StripePagoEstadoServiceTest {
         assertEquals(EstadoAntiguedad.VENTA_COMPLETADA, antiguedad.getEstadoActualAntiguedad());
         assertFalse(catalogo.getActivaCatalogo());
         verify(liberacionPropietarioService).registrarPendiente(transaccion);
-        verifyNoInteractions(eventos);
+        verify(eventos).publishEvent(new NotificacionRestauracionEmitida(
+                TipoNotificacion.PAGO_COMPRADOR_CONFIRMADO, antiguedad.getAntiguedadesId(),
+                transaccion.getTransaccionId(), propietario.getUsuariosId()));
+        verifyNoMoreInteractions(eventos);
     }
 
     @Test

@@ -111,6 +111,9 @@ public class StripePagoEstadoService {
         // No se reutiliza para LIBERACION_RESTAURADOR (RF-019).
         if (transaccion.getTipoTransaccion() == TipoTransaccion.PAGO_VENTA) {
             liberacionPropietarioService.registrarPendiente(transaccion);
+            // RF-027: avisar al vendedor dentro de la misma transacción del pago y su liberación pendiente.
+            eventos.publishEvent(new NotificacionRestauracionEmitida(TipoNotificacion.PAGO_COMPRADOR_CONFIRMADO,
+                    antiguedad.getAntiguedadesId(), transaccion.getTransaccionId(), antiguedad.getPropietario().getUsuariosId()));
         }
 
         log.info("Pago Stripe confirmado para transaccionId={}", transaccion.getTransaccionId());

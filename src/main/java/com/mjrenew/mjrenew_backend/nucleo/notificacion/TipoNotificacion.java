@@ -8,7 +8,9 @@ public enum TipoNotificacion {
     PAGO_RESTAURACION_CONFIRMADO_PROPIETARIO("Pago de restauración confirmado",
             "Tu pago de restauración fue confirmado. El dinero permanece retenido hasta la confirmación de entrega."),
     PAGO_RESTAURACION_CONFIRMADO_RESTAURADOR("Pago de restauración confirmado",
-            "El propietario completó el pago de esta restauración. El dinero permanece retenido hasta la confirmación de entrega.");
+            "El propietario completó el pago de esta restauración. El dinero permanece retenido hasta la confirmación de entrega."),
+    PAGO_COMPRADOR_CONFIRMADO("Pago de comprador confirmado",
+            "El pago de la compra de tu antigüedad fue confirmado. La transferencia del dinero a tu cuenta se procesa por separado.");
 
     private final String titulo;
     private final String mensaje;
