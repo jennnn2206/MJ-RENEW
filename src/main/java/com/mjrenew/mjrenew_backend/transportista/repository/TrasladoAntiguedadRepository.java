@@ -15,8 +15,35 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.time.LocalDateTime;
 
 public interface TrasladoAntiguedadRepository extends JpaRepository<TrasladoAntiguedad, UUID> {
+
+    // Lote acotado: los traslados ya notificados no desplazan a los pendientes de lotes posteriores.
+    @Query(value = """
+            select t.traslados_antiguedad_id from traslados_antiguedad t
+            join antiguedades a on a.antiguedades_id = t.antiguedad_id
+            left join catalogo_antiguedad c on c.antiguedad_id = t.antiguedad_id
+            where t.resultado_traslado = 'PENDIENTE' and t.transportista_id is not null
+              and t.salida_confirmada_en_traslado is null and t.ejecutado_en_traslado is null
+              and t.fecha_acordada_traslado + t.hora_inicio_acordada_traslado > :ahora
+              and t.fecha_acordada_traslado + t.hora_inicio_acordada_traslado <= :limite
+              and ((t.tipo_traslado = 'RECOLECCION' and a.estado_actual_antiguedad = 'HORARIO_RECOLECCION_AGENDADO')
+                or (t.tipo_traslado = 'ENTREGA_PROPIETARIO' and a.estado_actual_antiguedad = 'HORARIO_ENTREGA_AGENDADO')
+                or (t.tipo_traslado = 'ENTREGA_COMPRADOR' and a.estado_actual_antiguedad = 'VENTA_COMPLETADA'
+                    and c.comprador_id is not null and c.completada_en_catalogo is not null and c.activa_catalogo = false))
+              and (not exists (select 1 from notificaciones n where n.referencia_id = t.traslados_antiguedad_id
+                    and n.destinatario_id = t.transportista_id and n.tipo = case when t.tipo_traslado = 'RECOLECCION'
+                        then 'RECORDATORIO_RECOLECCION_TRANSPORTISTA' else 'RECORDATORIO_ENTREGA_TRANSPORTISTA' end)
+                or not exists (select 1 from notificaciones n where n.referencia_id = t.traslados_antiguedad_id
+                    and n.destinatario_id = case when t.tipo_traslado = 'ENTREGA_COMPRADOR' then c.comprador_id else a.propietario_id end
+                    and n.tipo = case t.tipo_traslado when 'RECOLECCION' then 'RECORDATORIO_RECOLECCION_PROPIETARIO'
+                        when 'ENTREGA_PROPIETARIO' then 'RECORDATORIO_ENTREGA_PROPIETARIO' else 'RECORDATORIO_ENTREGA_COMPRADOR' end))
+            order by t.fecha_acordada_traslado, t.hora_inicio_acordada_traslado, t.traslados_antiguedad_id
+            limit :cantidad
+            """, nativeQuery = true)
+    List<UUID> buscarRecordatoriosPendientes(@Param("ahora") LocalDateTime ahora, @Param("limite") LocalDateTime limite,
+                                           @Param("cantidad") int cantidad);
 
     @Query("select t.antiguedad.antiguedadesId from TrasladoAntiguedad t where t.trasladosAntiguedadId = :trasladoId")
     Optional<UUID> buscarAntiguedadId(@Param("trasladoId") UUID trasladoId);

@@ -39,4 +39,6 @@ tasks.named('test') {
 	useJUnitPlatform()
 	// Las pruebas no deben despachar pendientes reales aunque el entorno local habilite SMTP.
 	systemProperty 'mjrenew.notificaciones.correo-habilitado', 'false'
+	// Los recordatorios se invocan explícitamente con datos y reloj de prueba.
+	systemProperty 'mjrenew.notificaciones.recordatorios-habilitados', 'false'
 }

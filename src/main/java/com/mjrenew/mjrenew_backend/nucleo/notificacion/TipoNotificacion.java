@@ -14,7 +14,12 @@ public enum TipoNotificacion {
     ANTIGUEDAD_PUBLICADA_CATALOGO("Antigüedad publicada en catálogo",
             "Tu antigüedad ya está publicada y disponible para compra en el catálogo de MJ Renew."),
     PAGO_LIBERADO_RESTAURADOR("Pago de restauración liberado",
-            "El pago de tu restauración fue transferido a tu cuenta conectada de Stripe.");
+            "El pago de tu restauración fue transferido a tu cuenta conectada de Stripe."),
+    RECORDATORIO_RECOLECCION_PROPIETARIO("Recordatorio de recolección", "La recolección de tu antigüedad está programada."),
+    RECORDATORIO_RECOLECCION_TRANSPORTISTA("Recordatorio de recolección", "Tienes una recolección asignada y programada."),
+    RECORDATORIO_ENTREGA_PROPIETARIO("Recordatorio de entrega", "La entrega de tu antigüedad restaurada está programada."),
+    RECORDATORIO_ENTREGA_COMPRADOR("Recordatorio de entrega", "La entrega de la antigüedad que compraste está programada."),
+    RECORDATORIO_ENTREGA_TRANSPORTISTA("Recordatorio de entrega", "Tienes una entrega asignada y programada.");
 
     private final String titulo;
     private final String mensaje;
@@ -22,8 +27,11 @@ public enum TipoNotificacion {
     public String titulo() { return titulo; }
     public String mensaje() { return mensaje; }
     public String rutaPanel() {
-        return this == ANTIGUEDAD_ASIGNADA || this == PAGO_RESTAURACION_CONFIRMADO_RESTAURADOR
-                || this == PAGO_LIBERADO_RESTAURADOR
-                ? "/restaurador" : "/propietario";
+        return switch (this) {
+            case ANTIGUEDAD_ASIGNADA, PAGO_RESTAURACION_CONFIRMADO_RESTAURADOR, PAGO_LIBERADO_RESTAURADOR -> "/restaurador";
+            case RECORDATORIO_RECOLECCION_TRANSPORTISTA, RECORDATORIO_ENTREGA_TRANSPORTISTA -> "/transportista";
+            case RECORDATORIO_ENTREGA_COMPRADOR -> "/comprador";
+            default -> "/propietario";
+        };
     }
 }

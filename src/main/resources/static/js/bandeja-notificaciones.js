@@ -54,7 +54,9 @@
                         if (typeof window.abrirDetallePieza === 'function') window.abrirDetallePieza(n.antiguedadId);
                         else if (typeof window.abrirGestionAsignada === 'function') window.abrirGestionAsignada(n.antiguedadId);
                     });
-                    acciones.append(ver);
+                    if (typeof window.abrirDetallePieza === 'function' || typeof window.abrirGestionAsignada === 'function') {
+                        acciones.append(ver);
+                    }
                     if (!n.leidoEn) {
                         const leer = document.createElement('button'); leer.type = 'button';
                         leer.className = 'btn btn-primary btn-sm'; leer.textContent = 'Marcar como leída';

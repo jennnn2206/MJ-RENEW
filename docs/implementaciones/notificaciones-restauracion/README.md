@@ -15,6 +15,8 @@ Cada aviso queda disponible en la bandeja al confirmar la operación, aunque el 
 
 El primer bloque no incorpora las notificaciones de pagos, catálogo, traslados, disputas ni recordatorios. La ampliación del 29 de noviembre conecta el pago de restauración confirmado para propietario y restaurador; está documentada en [PAGO_RESTAURACION.md](PAGO_RESTAURACION.md). Las ampliaciones del 3 de diciembre conectan el pago de comprador confirmado con el propietario vendedor ([PAGO_COMPRADOR.md](PAGO_COMPRADOR.md)), la confirmación de publicación en catálogo para el propietario ([PUBLICACION_CATALOGO.md](PUBLICACION_CATALOGO.md)) y el pago liberado al restaurador con su desglose ([PAGO_LIBERADO_RESTAURADOR.md](PAGO_LIBERADO_RESTAURADOR.md)). Los demás eventos siguen pendientes. La mensajería está excluida del MVP.
 
+La ampliación de [recordatorios de traslados](RECORDATORIOS_TRASLADOS.md) incorpora los avisos 24 horas antes de recolecciones y entregas al propietario/comprador, además de la bandeja en los paneles de comprador y transportista. La próxima expiración del catálogo sigue pendiente.
+
 ## Persistencia y transacciones
 
 Los servicios publican `NotificacionRestauracionEmitida` dentro de su transacción. El constructor de cuatro argumentos conserva el mensaje estándar del tipo; el de cinco permite que el backend adjunte el desglose confirmado de una liberación. Un listener síncrono `@EventListener` con `MANDATORY` guarda el mensaje del evento y su estado de correo pendiente en esa misma transacción. Un rollback elimina también el aviso; un reinicio posterior al commit conserva el pendiente.
