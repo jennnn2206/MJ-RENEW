@@ -6,6 +6,7 @@ import com.mjrenew.mjrenew_backend.catalogo.repository.CatalogoAntiguedadReposit
 import com.mjrenew.mjrenew_backend.nucleo.antiguedad.entity.Antiguedad;
 import com.mjrenew.mjrenew_backend.nucleo.antiguedad.repository.AntiguedadRepository;
 import com.mjrenew.mjrenew_backend.nucleo.enums.EstadoAntiguedad;
+import com.mjrenew.mjrenew_backend.nucleo.usuario.entity.Usuario;
 import com.mjrenew.mjrenew_backend.nucleo.exception.RecursoNoEncontradoException;
 import com.mjrenew.mjrenew_backend.nucleo.exception.SolicitudInvalidaException;
 import com.mjrenew.mjrenew_backend.nucleo.exception.TransicionEstadoInvalidaException;
@@ -49,6 +50,9 @@ class DecisionEnTallerServiceTest {
         Antiguedad pieza = new Antiguedad();
         pieza.setAntiguedadesId(piezaId);
         pieza.setEstadoActualAntiguedad(estado);
+        var propietario = new Usuario();
+        propietario.setUsuariosId(propietarioId);
+        pieza.setPropietario(propietario);
         when(antiguedades.bloquearDelPropietario(piezaId, propietarioId))
                 .thenReturn(Optional.of(pieza));
         return pieza;

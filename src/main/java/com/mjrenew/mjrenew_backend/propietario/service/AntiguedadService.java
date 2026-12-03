@@ -551,6 +551,10 @@ public class AntiguedadService {
                 EstadoAntiguedad.EN_CATALOGO
         );
 
+        // RF-027: la publicación y su confirmación al propietario se guardan en la misma transacción.
+        eventos.publishEvent(new NotificacionRestauracionEmitida(TipoNotificacion.ANTIGUEDAD_PUBLICADA_CATALOGO,
+                antiguedad.getAntiguedadesId(), guardado.getCatalogoAntiguedadId(), antiguedad.getPropietario().getUsuariosId()));
+
         return catalogoAntiguedadMapper.toResumen(
                 guardado,
                 obtenerUrlFotoPortada(antiguedad)

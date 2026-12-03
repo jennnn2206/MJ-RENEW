@@ -10,7 +10,9 @@ public enum TipoNotificacion {
     PAGO_RESTAURACION_CONFIRMADO_RESTAURADOR("Pago de restauración confirmado",
             "El propietario completó el pago de esta restauración. El dinero permanece retenido hasta la confirmación de entrega."),
     PAGO_COMPRADOR_CONFIRMADO("Pago de comprador confirmado",
-            "El pago de la compra de tu antigüedad fue confirmado. La transferencia del dinero a tu cuenta se procesa por separado.");
+            "El pago de la compra de tu antigüedad fue confirmado. La transferencia del dinero a tu cuenta se procesa por separado."),
+    ANTIGUEDAD_PUBLICADA_CATALOGO("Antigüedad publicada en catálogo",
+            "Tu antigüedad ya está publicada y disponible para compra en el catálogo de MJ Renew.");
 
     private final String titulo;
     private final String mensaje;

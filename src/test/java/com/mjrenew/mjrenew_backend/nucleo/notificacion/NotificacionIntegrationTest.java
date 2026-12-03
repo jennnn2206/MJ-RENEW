@@ -2,9 +2,11 @@ package com.mjrenew.mjrenew_backend.nucleo.notificacion;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mjrenew.mjrenew_backend.nucleo.almacenamiento.AlmacenamientoService;
+import com.mjrenew.mjrenew_backend.catalogo.repository.CatalogoAntiguedadRepository;
 import com.mjrenew.mjrenew_backend.nucleo.antiguedad.entity.Antiguedad;
 import com.mjrenew.mjrenew_backend.nucleo.antiguedad.repository.AntiguedadRepository;
 import com.mjrenew.mjrenew_backend.nucleo.enums.*;
+import com.mjrenew.mjrenew_backend.nucleo.exception.TransicionEstadoInvalidaException;
 import com.mjrenew.mjrenew_backend.nucleo.notificacion.entity.Notificacion;
 import com.mjrenew.mjrenew_backend.nucleo.notificacion.repository.NotificacionRepository;
 import com.mjrenew.mjrenew_backend.nucleo.notificacion.service.*;
@@ -12,6 +14,7 @@ import com.mjrenew.mjrenew_backend.nucleo.security.UsuarioPrincipal;
 import com.mjrenew.mjrenew_backend.nucleo.usuario.entity.Usuario;
 import com.mjrenew.mjrenew_backend.nucleo.usuario.repository.UsuarioRepository;
 import com.mjrenew.mjrenew_backend.propietario.dto.SeleccionarRestauradorRequest;
+import com.mjrenew.mjrenew_backend.propietario.dto.PublicarEnCatalogoRequest;
 import com.mjrenew.mjrenew_backend.propietario.service.AntiguedadService;
 import com.mjrenew.mjrenew_backend.restaurador.dto.*;
 import com.mjrenew.mjrenew_backend.restaurador.entity.PerfilRestaurador;
@@ -19,11 +22,15 @@ import com.mjrenew.mjrenew_backend.restaurador.repository.PerfilRestauradorRepos
 import com.mjrenew.mjrenew_backend.restaurador.service.RestauradorService;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.MediaType;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -51,6 +58,7 @@ class NotificacionIntegrationTest {
     @Autowired ColaNotificacionService cola;
     @Autowired EntregaNotificacionService entregas;
     @Autowired AntiguedadRepository antiguedades;
+    @Autowired CatalogoAntiguedadRepository catalogos;
     @Autowired UsuarioRepository usuarios;
     @Autowired PerfilRestauradorRepository perfiles;
     @Autowired AntiguedadService propietario;
@@ -98,6 +106,7 @@ class NotificacionIntegrationTest {
             em.createQuery("delete from FotografiaAntiguedad f where f.antiguedad.antiguedadesId in :ids").setParameter("ids", ids).executeUpdate();
             em.createQuery("delete from AvanceRestauracion a where a.antiguedad.antiguedadesId in :ids").setParameter("ids", ids).executeUpdate();
             em.createQuery("delete from Cotizacion c where c.antiguedad.antiguedadesId in :ids").setParameter("ids", ids).executeUpdate();
+            em.createQuery("delete from CatalogoAntiguedad c where c.antiguedad.antiguedadesId in :ids").setParameter("ids", ids).executeUpdate();
             antiguedades.deleteAllByIdInBatch(ids);
             perfiles.findByRestaurador_UsuariosId(restauradorId).ifPresent(perfiles::delete);
             perfiles.flush();
@@ -125,6 +134,132 @@ class NotificacionIntegrationTest {
                 TipoNotificacion.RESTAURACION_TERMINADA), new HashSet<>(delPropietario.map(n -> n.tipo()).getContent()));
         assertEquals(0, bandeja.contarNoLeidas(otroId));
         verifyNoInteractions(correo);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EstadoAntiguedad.class, names = {"RESTAURACION_COMPLETADA", "DECISION_EN_TALLER"})
+    void publicacionEnCatalogoConfirmaSoloAlPropietario(EstadoAntiguedad estado) throws Exception {
+        UUID id = crear(estado, true);
+        var resultado = propietario.publicarEnCatalogo(id, propietarioId,
+                new PublicarEnCatalogoRequest(new BigDecimal("12000.00"), "Taller de prueba"));
+        var avisos = bandeja.obtenerPropias(propietarioId, false, PageRequest.of(0, 10));
+        assertEquals(1, avisos.getTotalElements());
+        var aviso = avisos.getContent().getFirst();
+        assertEquals(TipoNotificacion.ANTIGUEDAD_PUBLICADA_CATALOGO, aviso.tipo());
+        assertEquals(id, aviso.antiguedadId());
+        var guardado = notificaciones.findById(aviso.id()).orElseThrow();
+        assertEquals(resultado.catalogoId(), guardado.getReferenciaId());
+        assertEquals(EstadoCorreoNotificacion.PENDIENTE, guardado.getEstadoCorreo());
+        assertTrue(catalogos.findById(resultado.catalogoId()).orElseThrow().getActivaCatalogo());
+        assertEquals(EstadoAntiguedad.EN_CATALOGO, antiguedades.findById(id).orElseThrow().getEstadoActualAntiguedad());
+        for (UUID usuario : List.of(restauradorId, otroId)) assertEquals(0, bandeja.contarNoLeidas(usuario));
+        mvc.perform(get("/api/notificaciones/obtenerMisNotificaciones").with(user(principal(propietarioId))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].tipo").value("ANTIGUEDAD_PUBLICADA_CATALOGO"));
+        verifyNoInteractions(correo);
+    }
+
+    @Test
+    void reintentoDePublicacionYEventoRepetidoConservanUnAvisoYLaLectura() {
+        UUID id = crear(EstadoAntiguedad.RESTAURACION_COMPLETADA, true);
+        var request = new PublicarEnCatalogoRequest(new BigDecimal("12000.00"), null);
+        var resultado = propietario.publicarEnCatalogo(id, propietarioId, request);
+        var aviso = bandeja.obtenerPropias(propietarioId, false, PageRequest.of(0, 10)).getContent().getFirst();
+        bandeja.marcarLeida(aviso.id(), propietarioId);
+        var original = notificaciones.findById(aviso.id()).orElseThrow();
+        avanzar(Duration.ofMinutes(1));
+        assertThrows(TransicionEstadoInvalidaException.class, () -> propietario.publicarEnCatalogo(id, propietarioId, request));
+        tx.executeWithoutResult(s -> eventos.publishEvent(new NotificacionRestauracionEmitida(
+                TipoNotificacion.ANTIGUEDAD_PUBLICADA_CATALOGO, id, resultado.catalogoId(), propietarioId)));
+        var conservado = notificaciones.findById(aviso.id()).orElseThrow();
+        assertEquals(1, bandeja.obtenerPropias(propietarioId, false, PageRequest.of(0, 10)).getTotalElements());
+        assertEquals(original.getCreadoEn(), conservado.getCreadoEn());
+        assertEquals(original.getLeidoEn(), conservado.getLeidoEn());
+        assertEquals(0, bandeja.contarNoLeidas(propietarioId));
+        assertEquals(resultado.catalogoId(), catalogos.findByAntiguedad_AntiguedadesId(id).orElseThrow().getCatalogoAntiguedadId());
+    }
+
+    @Test
+    void publicacionesConcurrentesCreanUnaPublicacionYUnSoloAviso() throws Exception {
+        UUID id = crear(EstadoAntiguedad.RESTAURACION_COMPLETADA, true);
+        var barrera = new CyclicBarrier(2); var executor = Executors.newFixedThreadPool(2);
+        try {
+            Callable<Boolean> publicar = () -> {
+                barrera.await(10, TimeUnit.SECONDS);
+                try {
+                    propietario.publicarEnCatalogo(id, propietarioId, new PublicarEnCatalogoRequest(BigDecimal.TEN, null));
+                    return true;
+                } catch (TransicionEstadoInvalidaException ex) { return false; }
+            };
+            var a = executor.submit(publicar); var b = executor.submit(publicar);
+            assertNotEquals(a.get(15, TimeUnit.SECONDS), b.get(15, TimeUnit.SECONDS));
+        } finally { executor.shutdownNow(); assertTrue(executor.awaitTermination(15, TimeUnit.SECONDS)); }
+        assertEquals(1, bandeja.contarNoLeidas(propietarioId));
+        var aviso = bandeja.obtenerPropias(propietarioId, false, PageRequest.of(0, 10)).getContent().getFirst();
+        assertEquals(catalogos.findByAntiguedad_AntiguedadesId(id).orElseThrow().getCatalogoAntiguedadId(),
+                notificaciones.findById(aviso.id()).orElseThrow().getReferenciaId());
+    }
+
+    @Test
+    void rollbackDePublicacionRevierteCatalogoEstadoYAviso() {
+        UUID id = crear(EstadoAntiguedad.RESTAURACION_COMPLETADA, true);
+        tx.executeWithoutResult(s -> {
+            propietario.publicarEnCatalogo(id, propietarioId, new PublicarEnCatalogoRequest(BigDecimal.TEN, null));
+            assertEquals(1, bandeja.contarNoLeidas(propietarioId));
+            assertTrue(catalogos.existsByAntiguedad_AntiguedadesId(id));
+            s.setRollbackOnly();
+        });
+        assertFalse(catalogos.existsByAntiguedad_AntiguedadesId(id));
+        assertEquals(EstadoAntiguedad.RESTAURACION_COMPLETADA, antiguedades.findById(id).orElseThrow().getEstadoActualAntiguedad());
+        assertEquals(0, bandeja.contarNoLeidas(propietarioId));
+        verifyNoInteractions(correo);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "-1.00", "120.001"})
+    void precioInvalidoNoPublicaNiNotifica(String precio) throws Exception {
+        UUID id = crear(EstadoAntiguedad.RESTAURACION_COMPLETADA, true);
+        mvc.perform(post("/api/propietario/publicarEnCatalogo/{antiguedadId}", id)
+                        .with(user(principal(propietarioId))).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"precioMxnCatalogo\":" + precio + "}"))
+                .andExpect(status().isBadRequest());
+        assertFalse(catalogos.existsByAntiguedad_AntiguedadesId(id));
+        assertEquals(0, bandeja.contarNoLeidas(propietarioId));
+    }
+
+    @Test
+    void publicacionNoAutorizadaNoNotificaAlPropietarioNiAlSolicitante() throws Exception {
+        UUID id = crear(EstadoAntiguedad.RESTAURACION_COMPLETADA, true);
+        for (UUID solicitante : List.of(otroId, restauradorId)) {
+            mvc.perform(post("/api/propietario/publicarEnCatalogo/{antiguedadId}", id)
+                            .with(user(principal(solicitante))).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"precioMxnCatalogo\":12000.00}"))
+                    .andExpect(status().is(solicitante.equals(otroId) ? 404 : 403));
+        }
+        assertFalse(catalogos.existsByAntiguedad_AntiguedadesId(id));
+        for (UUID usuario : List.of(propietarioId, otroId, restauradorId)) assertEquals(0, bandeja.contarNoLeidas(usuario));
+    }
+
+    @Test
+    void estadoNoAdmitidoNoGeneraPublicacionNiAviso() {
+        UUID id = crear(EstadoAntiguedad.EN_RESTAURACION, true);
+        assertThrows(TransicionEstadoInvalidaException.class, () -> propietario.publicarEnCatalogo(id, propietarioId,
+                new PublicarEnCatalogoRequest(BigDecimal.TEN, null)));
+        assertFalse(catalogos.existsByAntiguedad_AntiguedadesId(id));
+        assertEquals(0, bandeja.contarNoLeidas(propietarioId));
+    }
+
+    @Test
+    void correoDePublicacionConfirmaAlPropietarioFueraDeLaTransaccionSql() {
+        UUID id = crear(EstadoAntiguedad.RESTAURACION_COMPLETADA, true);
+        propietario.publicarEnCatalogo(id, propietarioId, new PublicarEnCatalogoRequest(BigDecimal.TEN, null));
+        entregas.procesarLote(); entregas.procesarLote();
+        assertEquals(1, enviados.size());
+        var mensaje = enviados.element();
+        assertEquals(usuarios.findById(propietarioId).orElseThrow().getCorreoElectronicoUsuario(), mensaje.getTo()[0]);
+        assertTrue(mensaje.getSubject().contains("Antigüedad publicada en catálogo"));
+        assertTrue(mensaje.getText().contains("/propietario"));
+        var aviso = bandeja.obtenerPropias(propietarioId, false, PageRequest.of(0, 10)).getContent().getFirst();
+        assertEquals(EstadoCorreoNotificacion.ENVIADO, notificaciones.findById(aviso.id()).orElseThrow().getEstadoCorreo());
     }
 
     @Test
