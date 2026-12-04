@@ -19,7 +19,9 @@ public enum TipoNotificacion {
     RECORDATORIO_RECOLECCION_TRANSPORTISTA("Recordatorio de recolección", "Tienes una recolección asignada y programada."),
     RECORDATORIO_ENTREGA_PROPIETARIO("Recordatorio de entrega", "La entrega de tu antigüedad restaurada está programada."),
     RECORDATORIO_ENTREGA_COMPRADOR("Recordatorio de entrega", "La entrega de la antigüedad que compraste está programada."),
-    RECORDATORIO_ENTREGA_TRANSPORTISTA("Recordatorio de entrega", "Tienes una entrega asignada y programada.");
+    RECORDATORIO_ENTREGA_TRANSPORTISTA("Recordatorio de entrega", "Tienes una entrega asignada y programada."),
+    CATALOGO_PROXIMO_A_EXPIRAR("Tu publicación está próxima a vencer",
+            "La publicación de tu antigüedad en el catálogo está próxima a vencer.");
 
     private final String titulo;
     private final String mensaje;

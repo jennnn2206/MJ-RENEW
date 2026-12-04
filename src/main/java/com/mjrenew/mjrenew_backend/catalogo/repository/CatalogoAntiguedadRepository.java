@@ -12,8 +12,23 @@ import jakarta.persistence.LockModeType;
 import java.util.Optional;
 
 import java.util.UUID;
+import java.util.List;
+import java.time.OffsetDateTime;
 
 public interface CatalogoAntiguedadRepository extends JpaRepository<CatalogoAntiguedad, UUID> {
+
+    @Query(value = """
+            select c.catalogo_antiguedad_id from catalogo_antiguedad c
+            join antiguedades a on a.antiguedades_id = c.antiguedad_id
+            where c.activa_catalogo = true and c.completada_en_catalogo is null and c.comprador_id is null
+              and a.estado_actual_antiguedad = 'EN_CATALOGO'
+              and c.expira_en_catalogo > :ahora and c.expira_en_catalogo <= :limite
+              and not exists (select 1 from notificaciones n where n.tipo = 'CATALOGO_PROXIMO_A_EXPIRAR'
+                    and n.referencia_id = c.catalogo_antiguedad_id and n.destinatario_id = a.propietario_id)
+            order by c.expira_en_catalogo, c.catalogo_antiguedad_id limit :cantidad
+            """, nativeQuery = true)
+    List<UUID> buscarAvisosExpiracionPendientes(@Param("ahora") OffsetDateTime ahora,
+                                              @Param("limite") OffsetDateTime limite, @Param("cantidad") int cantidad);
 
     Page<CatalogoAntiguedad> findByActivaCatalogoTrue(Pageable pageable);
 
