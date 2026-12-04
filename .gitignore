@@ -2,6 +2,12 @@ HELP.md
 .gradle
 build/
 
+### Documentos personales de prácticas (no se suben) ###
+/MINUTA-11-ANGELA-ROJAS.docx
+/MINUTA-12-ANGELA-ROJAS.docx
+/Reporte_Tecnico_Angela_Rojas_S12.docx
+/Reporte_Tecnico_Angela_Rojas_S13.docx
+
 ### Credenciales locales (nunca se suben) ###
 application-local.properties
 src/main/resources/application-local.properties
