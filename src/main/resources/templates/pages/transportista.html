@@ -6,14 +6,14 @@
   <title>Panel Transportista — MJ Renew</title>
   <link rel="stylesheet" th:href="@{/css/styles.css}">
 </head>
-<body>
+<body class="panel-transportista">
 
 <header class="site-header" id="site-header"></header>
 
 <div class="dashboard-layout">
   <aside class="dashboard-sidebar">
     <div class="sidebar-section">
-      <div style="padding:16px 12px 20px;border-bottom:1px solid var(--bg3);margin-bottom:16px">
+      <div class="transportista-perfil" style="padding:16px 12px 20px;border-bottom:1px solid var(--bg3);margin-bottom:16px">
         <div style="display:flex;align-items:center;gap:12px">
           <div class="user-avatar" id="sb-avatar" style="width:42px;height:42px;font-size:1rem;background:var(--brown3)"></div>
           <div>
@@ -26,6 +26,7 @@
       <button class="sidebar-nav-item active" onclick="showSection('inicio')">Inicio</button>
       <button class="sidebar-nav-item" onclick="showSection('recoleccion')">Recolecciones <span class="sidebar-badge" id="recoleccion-badge">0</span></button>
       <button class="sidebar-nav-item" onclick="showSection('entrega')">Entregas al propietario <span class="sidebar-badge" id="entrega-badge">0</span></button>
+      <button class="sidebar-nav-item" onclick="showSection('entrega-comprador')">Entregas al comprador <span class="sidebar-badge" id="entrega-comprador-badge">0</span></button>
     </div>
     <div class="sidebar-section">
       <div class="sidebar-label">Cuenta</div>
@@ -68,10 +69,18 @@
       <div id="entrega-list"></div>
     </div>
 
+    <div id="section-entrega-comprador" class="dash-section" style="display:none">
+      <div style="margin-bottom:24px">
+        <h2 style="font-size:1.5rem">Traslados de entrega al comprador</h2>
+        <p style="color:var(--ink2)">Consulta tus entregas de antigüedades vendidas. Confirma la salida y registra las fotografías al entregar.</p>
+      </div>
+      <div id="entrega-comprador-list"></div>
+    </div>
+
   </main>
 </div>
 
-<!-- MODAL: evidencia fotográfica (salida de recolección / entrega al propietario) -->
+<!-- MODAL: evidencia fotográfica de recolección y entregas -->
 <div class="modal-overlay" id="modal-fotos-traslado">
   <div class="modal-box modal-sm">
     <div class="modal-header">
@@ -91,14 +100,14 @@
   </div>
 </div>
 
-<!-- MODAL: intento fallido (el propietario no estaba en casa) -->
+<!-- MODAL: intento fallido -->
 <div class="modal-overlay" id="modal-intento-fallido">
   <div class="modal-box">
     <div class="modal-header">
       <h3 style="font-family:'Playfair Display',serif">Registrar intento fallido</h3>
       <button class="modal-close" onclick="Modal.close('modal-intento-fallido')">×</button>
     </div>
-    <p style="font-size:1rem;color:var(--ink2);margin-bottom:12px">El traslado se cerrará como "Nadie en casa" y se avisará al propietario. El administrador agendará un nuevo intento.</p>
+    <p style="font-size:1rem;color:var(--ink2);margin-bottom:12px">El traslado se cerrará como "Nadie en casa" y quedará registrado el motivo del intento fallido.</p>
     <div class="modal-grid">
       <div class="form-group">
         <label class="form-label" for="if-nota">¿Qué pasó?</label>
@@ -151,32 +160,51 @@
 
   let traslados = [];
   let errorTraslados = null;
+  let cargandoTraslados = false;
+  let recargaTrasladosPendiente = false;
 
   // obtenerMisTraslados (resumen) no trae direcciones ni si ya se confirmó la
   // salida — eso solo lo tiene el detalle. Se completa cada traslado con su
   // detalle para poder mostrar direcciones y decidir qué botón corresponde.
   async function cargarTraslados() {
+    if (cargandoTraslados) { recargaTrasladosPendiente = true; return; }
+    cargandoTraslados = true;
     const recoleccionList = document.getElementById('recoleccion-list');
     const entregaList = document.getElementById('entrega-list');
+    const compradorList = document.getElementById('entrega-comprador-list');
     recoleccionList.innerHTML = '<p style="color:var(--ink2)">Cargando...</p>';
     entregaList.innerHTML = '<p style="color:var(--ink2)">Cargando...</p>';
+    compradorList.innerHTML = '<p style="color:var(--ink2)">Cargando...</p>';
     try {
-      const page = await Api.obtenerMisTraslados();
-      const resumenes = page.content || [];
-      traslados = await Promise.all(resumenes.map(async r => {
-        try {
-          const detalle = await Api.obtenerDetalleTraslado(r.trasladoId);
-          return { ...r, ...detalle };
-        } catch {
-          return r; // si falla el detalle de uno, igual se muestra con lo que hay
-        }
-      }));
+      const cargados = new Map();
+      for (let pagina = 0; ; pagina++) {
+        const page = await Api.obtenerMisTraslados(pagina, 50);
+        const resumenes = page.content || [];
+        const detalles = await Promise.all(resumenes.map(async r => {
+          try {
+            const detalle = await Api.obtenerDetalleTraslado(r.trasladoId);
+            return { ...r, ...detalle };
+          } catch {
+            // Sin detalle no se conoce la salida: no ofrecer una confirmación basada en suposiciones.
+            return { ...r, detalleNoDisponible: true };
+          }
+        }));
+        for (const detalle of detalles) cargados.set(detalle.trasladoId, detalle);
+        if (page.last !== false || !resumenes.length) break;
+      }
+      traslados = [...cargados.values()];
       errorTraslados = null;
     } catch (err) {
       errorTraslados = err.message;
       traslados = [];
+    } finally {
+      cargandoTraslados = false;
+      renderTraslados();
+      if (recargaTrasladosPendiente) {
+        recargaTrasladosPendiente = false;
+        await cargarTraslados();
+      }
     }
-    renderTraslados();
   }
 
   function trasladoCardHtml(t) {
@@ -188,6 +216,9 @@
       accion = `<p style="color:var(--error);font-size:1rem">Intento fallido: ${Utils.escapeHtml(t.motivoFallo || info.label)}</p>`;
     } else if (t.resultadoTraslado === 'CANCELADO') {
       accion = `<p style="color:var(--error);font-size:1rem">Resultado: ${info.label}</p>`;
+    } else if (t.detalleNoDisponible) {
+      accion = `<p>No se pudo consultar el detalle del traslado.</p>
+        <button class="btn btn-ghost btn-sm" onclick="cargarTraslados()">Reintentar</button>`;
     } else if (t.tipoTraslado === 'RECOLECCION') {
       // Si nadie está en casa, se registra antes de recoger la pieza.
       accion = !t.salidaConfirmadaEn
@@ -197,12 +228,19 @@
           ? `<button class="btn btn-primary btn-sm" onclick="confirmarLlegadaTaller('${t.trasladoId}')">Confirmar llegada al taller</button>`
           : `<p>Esperando la confirmación del propietario.</p>
              <button class="btn btn-ghost btn-sm" onclick="abrirModalFotos('${t.trasladoId}','salida-recoleccion')">Completar evidencias de recolección</button>`;
-    } else {
+    } else if (t.tipoTraslado === 'ENTREGA_PROPIETARIO') {
       // Si nadie está en casa, se registra al llegar con la pieza.
       accion = !t.salidaConfirmadaEn
         ? `<button class="btn btn-primary btn-sm" onclick="confirmarSalidaEntrega('${t.trasladoId}')">Confirmar salida de entrega</button>`
         : `<button class="btn btn-primary btn-sm" onclick="abrirModalFotos('${t.trasladoId}','entrega-propietario')">Confirmar entrega al propietario</button>
            <button class="btn btn-danger btn-sm" onclick="abrirIntentoFallido('${t.trasladoId}')">Registrar intento fallido</button>`;
+    } else if (t.tipoTraslado === 'ENTREGA_COMPRADOR') {
+      accion = !t.salidaConfirmadaEn
+        ? `<button class="btn btn-primary btn-sm" onclick="confirmarSalidaEntregaComprador('${t.trasladoId}')">Confirmar salida hacia el comprador</button>`
+        : `<button class="btn btn-primary btn-sm" onclick="abrirModalFotos('${t.trasladoId}','entrega-comprador')">Confirmar entrega al comprador</button>
+           <button class="btn btn-danger btn-sm" onclick="abrirIntentoFallido('${t.trasladoId}')">Registrar intento fallido</button>`;
+    } else {
+      accion = '<p>No hay acciones disponibles para este tipo de traslado.</p>';
     }
 
     return `
@@ -210,7 +248,7 @@
         <div class="request-card-header">
           <div>
             <span class="eyebrow">${tipoTrasladoLabel(t.tipoTraslado)}</span>
-            <h4 style="font-family:'Playfair Display',serif">${t.direccionOrigen || '—'} → ${t.direccionDestino || '—'}</h4>
+            <h4 style="font-family:'Playfair Display',serif">${Utils.escapeHtml(t.direccionOrigen || '—')} → ${Utils.escapeHtml(t.direccionDestino || '—')}</h4>
           </div>
           <span class="badge ${info.badge}">${info.label}</span>
         </div>
@@ -227,23 +265,30 @@
   function renderTraslados() {
     const recoleccionList = document.getElementById('recoleccion-list');
     const entregaList = document.getElementById('entrega-list');
+    const compradorList = document.getElementById('entrega-comprador-list');
 
     if (errorTraslados) {
-      const error = `<div class="empty-state"><h3>No se pudieron consultar tus traslados</h3><p>${errorTraslados}</p>
+      const error = `<div class="empty-state"><h3>No se pudieron consultar tus traslados</h3><p>${Utils.escapeHtml(errorTraslados)}</p>
         <button class="btn btn-primary" onclick="cargarTraslados()">Reintentar</button></div>`;
       recoleccionList.innerHTML = error;
       entregaList.innerHTML = error;
+      compradorList.innerHTML = error;
+      for (const id of ['recoleccion-badge', 'entrega-badge', 'entrega-comprador-badge', 'stat-recoleccion', 'stat-entrega', 'stat-completados']) {
+        document.getElementById(id).textContent = '—';
+      }
       return;
     }
 
     const recoleccion = traslados.filter(t => t.tipoTraslado === 'RECOLECCION');
     const entrega = traslados.filter(t => t.tipoTraslado === 'ENTREGA_PROPIETARIO');
+    const comprador = traslados.filter(t => t.tipoTraslado === 'ENTREGA_COMPRADOR');
     const pendientes = t => t.resultadoTraslado === 'PENDIENTE';
 
     document.getElementById('recoleccion-badge').textContent = recoleccion.filter(pendientes).length;
     document.getElementById('entrega-badge').textContent = entrega.filter(pendientes).length;
+    document.getElementById('entrega-comprador-badge').textContent = comprador.filter(pendientes).length;
     document.getElementById('stat-recoleccion').textContent = recoleccion.filter(pendientes).length;
-    document.getElementById('stat-entrega').textContent = entrega.filter(pendientes).length;
+    document.getElementById('stat-entrega').textContent = entrega.filter(pendientes).length + comprador.filter(pendientes).length;
     document.getElementById('stat-completados').textContent = traslados.filter(t => t.resultadoTraslado === 'EXITOSO').length;
 
     recoleccionList.innerHTML = recoleccion.length
@@ -253,6 +298,9 @@
     entregaList.innerHTML = entrega.length
       ? entrega.map(trasladoCardHtml).join('')
       : `<div class="empty-state"><h3>Sin entregas asignadas</h3><p>Cuando el administrador te asigne una, aparecerá aquí.</p></div>`;
+    compradorList.innerHTML = comprador.length
+      ? comprador.map(trasladoCardHtml).join('')
+      : `<div class="empty-state"><h3>Sin entregas al comprador asignadas</h3><p>Cuando el administrador te asigne una, aparecerá aquí.</p></div>`;
   }
 
   // ── ACCIONES SIN FOTOS ──────────────────────────────────────────
@@ -279,6 +327,15 @@
   }
 
   // ── ACCIONES CON FOTOS (modal) ───────────────────────────────────
+  async function confirmarSalidaEntregaComprador(trasladoId) {
+    if (!confirm('¿Confirmas la salida para entregar la antigüedad al comprador?')) return;
+    try {
+      await Api.confirmarSalidaEntregaComprador(trasladoId);
+      Toast.show('Salida hacia el comprador confirmada', 'success');
+      await cargarTraslados();
+    } catch (err) { Toast.show(err.message, 'error'); }
+  }
+
   let fotosTrasladoId = null;
   let fotosAccion = null;
 
@@ -289,7 +346,8 @@
     fotosTrasladoId = trasladoId;
     fotosAccion = accion;
     document.getElementById('fotos-modal-titulo').textContent =
-      accion === 'salida-recoleccion' ? 'Evidencia de salida (recolección)' : 'Evidencia de entrega al propietario';
+      accion === 'salida-recoleccion' ? 'Evidencia de salida (recolección)'
+        : accion === 'entrega-comprador' ? 'Evidencia de entrega al comprador' : 'Evidencia de entrega al propietario';
     document.getElementById('ft-fotos').value = '';
     document.getElementById('ft-error').classList.remove('visible');
     Modal.open('modal-fotos-traslado');
@@ -321,9 +379,14 @@
       if (fotosAccion === 'salida-recoleccion') {
         await Api.confirmarSalidaRecoleccion(fotosTrasladoId, fotos);
         Toast.show('Salida de recolección confirmada', 'success');
-      } else {
+      } else if (fotosAccion === 'entrega-propietario') {
         await Api.confirmarEntregaPropietario(fotosTrasladoId, fotos);
         Toast.show('Entrega al propietario confirmada', 'success');
+      } else if (fotosAccion === 'entrega-comprador') {
+        await Api.confirmarEntregaComprador(fotosTrasladoId, fotos);
+        Toast.show('Entrega registrada. El comprador debe confirmar su recepción.', 'success');
+      } else {
+        throw new Error('Selecciona una acción de traslado válida.');
       }
       Modal.close('modal-fotos-traslado');
       await cargarTraslados();
@@ -370,7 +433,7 @@
     try {
       await Api.registrarIntentoFallido(intentoFallidoId, nota, foto);
       Modal.close('modal-intento-fallido');
-      Toast.show('Intento fallido registrado. Se avisó al propietario.', 'info');
+      Toast.show('Intento fallido registrado', 'info');
       await cargarTraslados();
     } catch (err) {
       errEl.textContent = err.message;

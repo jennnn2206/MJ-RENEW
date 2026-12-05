@@ -69,7 +69,9 @@ class TrasladoEntregaCompradorTest {
         t.setTransportista(transportista);
         t.setTipoTraslado(TipoTraslado.ENTREGA_COMPRADOR);
         t.setResultadoTraslado(ResultadoTraslado.PENDIENTE);
-        when(traslados.findById(t.getTrasladosAntiguedadId())).thenReturn(Optional.of(t));
+        when(traslados.buscarAntiguedadId(t.getTrasladosAntiguedadId())).thenReturn(Optional.of(a.getAntiguedadesId()));
+        when(antiguedades.bloquearParaConfirmarPago(a.getAntiguedadesId())).thenReturn(Optional.of(a));
+        when(traslados.buscarParaAsignacion(t.getTrasladosAntiguedadId())).thenReturn(Optional.of(t));
         return t;
     }
 

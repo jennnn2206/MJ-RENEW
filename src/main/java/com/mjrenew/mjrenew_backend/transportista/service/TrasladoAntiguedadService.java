@@ -534,7 +534,7 @@ public class TrasladoAntiguedadService {
      */
     @Transactional
     public TrasladoAntiguedadResumenResponse confirmarSalidaEntregaComprador(UUID trasladoId, UUID transportistaId) {
-        TrasladoAntiguedad traslado = buscarAsignadoOFallar(trasladoId, transportistaId);
+        TrasladoAntiguedad traslado = bloquearAsignadoOFallar(trasladoId, transportistaId);
         validarTipo(traslado, TipoTraslado.ENTREGA_COMPRADOR);
         validarVentaPagada(traslado.getAntiguedad());
         validarPendiente(traslado);
@@ -548,7 +548,7 @@ public class TrasladoAntiguedadService {
     @Transactional
     public TrasladoAntiguedadResumenResponse confirmarEntregaComprador(UUID trasladoId, UUID transportistaId,
                                                                        List<MultipartFile> fotos) {
-        TrasladoAntiguedad traslado = buscarAsignadoOFallar(trasladoId, transportistaId);
+        TrasladoAntiguedad traslado = bloquearAsignadoOFallar(trasladoId, transportistaId);
         validarTipo(traslado, TipoTraslado.ENTREGA_COMPRADOR);
         validarVentaPagada(traslado.getAntiguedad());
         validarPendiente(traslado);

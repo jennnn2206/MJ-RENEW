@@ -155,7 +155,7 @@ const Api = {
         return this.post('/api/transportista/crearTraslado', body);
     },
     obtenerMisTraslados(page = 0, size = 50) {
-        return this.get(`/api/transportista/obtenerMisTraslados?page=${page}&size=${size}`);
+        return this.get(`/api/transportista/obtenerMisTraslados?page=${page}&size=${size}&sort=agendadoEnTraslado,desc&sort=trasladosAntiguedadId,desc`);
     },
     obtenerDetalleTraslado(trasladoId) {
         return this.get(`/api/transportista/obtenerDetalleTraslado/${trasladoId}`);
@@ -176,6 +176,14 @@ const Api = {
         const form = new FormData();
         (fotos || []).forEach(archivo => form.append('fotos', archivo));
         return this.postForm(`/api/transportista/confirmarEntregaPropietario/${trasladoId}`, form);
+    },
+    confirmarSalidaEntregaComprador(trasladoId) {
+        return this.post(`/api/transportista/confirmarSalidaEntregaComprador/${encodeURIComponent(trasladoId)}`);
+    },
+    confirmarEntregaComprador(trasladoId, fotos) {
+        const form = new FormData();
+        (fotos || []).forEach(archivo => form.append('fotos', archivo));
+        return this.postForm(`/api/transportista/confirmarEntregaComprador/${encodeURIComponent(trasladoId)}`, form);
     },
     // foto: un único File de evidencia (opcional).
     registrarIntentoFallido(trasladoId, motivoFallo, foto) {
