@@ -2,10 +2,12 @@ package com.mjrenew.mjrenew_backend.catalogo.mapper;
 
 import com.mjrenew.mjrenew_backend.catalogo.dto.CatalogoAntiguedadDetalleResponse;
 import com.mjrenew.mjrenew_backend.catalogo.dto.CatalogoAntiguedadResumenResponse;
+import com.mjrenew.mjrenew_backend.catalogo.dto.ProcesoRestauracionCatalogoResponse;
 import com.mjrenew.mjrenew_backend.catalogo.entity.CatalogoAntiguedad;
 import com.mjrenew.mjrenew_backend.propietario.dto.DimensionResponse;
 import com.mjrenew.mjrenew_backend.propietario.dto.PublicacionCatalogoPropietarioResponse;
 import java.time.OffsetDateTime;
+import java.util.List;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -37,5 +39,12 @@ public interface CatalogoAntiguedadMapper {
     @Mapping(target = "precioMxn", source = "catalogo.precioMxnCatalogo")
     @Mapping(target = "dimension", source = "dimension")
     @Mapping(target = "urlFotoPortada", source = "urlFotoPortada")
-    CatalogoAntiguedadDetalleResponse toDetalle(CatalogoAntiguedad catalogo, String urlFotoPortada, DimensionResponse dimension);
+    @Mapping(target = "nombreCompletoRestaurador", source = "catalogo.antiguedad.restaurador.nombreCompletoUsuario")
+    CatalogoAntiguedadDetalleResponse toDetalle(CatalogoAntiguedad catalogo, String urlFotoPortada, DimensionResponse dimension,
+            List<String> fotosEstadoInicial, List<String> fotosDuranteRestauracion, List<String> fotosEstadoFinal,
+            List<ProcesoRestauracionCatalogoResponse> procesoRestauracion);
+
+    default CatalogoAntiguedadDetalleResponse toDetalle(CatalogoAntiguedad catalogo, String urlFotoPortada, DimensionResponse dimension) {
+        return toDetalle(catalogo, urlFotoPortada, dimension, List.of(), List.of(), List.of(), List.of());
+    }
 }

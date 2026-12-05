@@ -40,6 +40,7 @@ class CatalogoAntiguedadServiceTest {
     @Mock CatalogoCompraReservaService reservas;
     @Mock CatalogoAntiguedadMapper mapper;
     @Mock StripeCheckoutService stripe;
+    @Mock com.mjrenew.mjrenew_backend.restaurador.repository.AvanceRestauracionRepository avances;
     CatalogoAntiguedadService servicio;
 
     UUID catalogoId;
@@ -51,7 +52,7 @@ class CatalogoAntiguedadServiceTest {
     void preparar() {
         var clock = Clock.fixed(Instant.parse("2026-12-05T12:00:00Z"), ZoneOffset.UTC);
         servicio = new CatalogoAntiguedadService(catalogos, fotografias, dimensiones, mapper, stripe,
-                reservas, new VigenciaCatalogoService(catalogos, clock));
+                reservas, new VigenciaCatalogoService(catalogos, clock), avances);
         catalogoId = UUID.randomUUID();
         Usuario propietario = new Usuario();
         propietario.setUsuariosId(UUID.randomUUID());
@@ -88,7 +89,8 @@ class CatalogoAntiguedadServiceTest {
 
         assertDoesNotThrow(() -> servicio.obtenerDetalle(catalogoId, comprador.getUsuariosId()));
 
-        verify(mapper).toDetalle(eq(catalogo), isNull(), isNull());
+        verify(mapper).toDetalle(eq(catalogo), isNull(), isNull(), eq(java.util.List.of()), eq(java.util.List.of()),
+                eq(java.util.List.of()), eq(java.util.List.of()));
     }
 
     @Test

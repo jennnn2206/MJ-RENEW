@@ -8,7 +8,6 @@ import com.mjrenew.mjrenew_backend.catalogo.repository.CatalogoSpecifications;
 import com.mjrenew.mjrenew_backend.catalogo.entity.CatalogoAntiguedad;
 import com.mjrenew.mjrenew_backend.catalogo.mapper.CatalogoAntiguedadMapper;
 import com.mjrenew.mjrenew_backend.catalogo.repository.CatalogoAntiguedadRepository;
-import com.mjrenew.mjrenew_backend.nucleo.antiguedad.entity.Antiguedad;
 import com.mjrenew.mjrenew_backend.nucleo.enums.EstadoAntiguedad;
 import com.mjrenew.mjrenew_backend.nucleo.enums.TipoFotografia;
 import com.mjrenew.mjrenew_backend.nucleo.exception.RecursoNoEncontradoException;
@@ -17,6 +16,7 @@ import com.mjrenew.mjrenew_backend.nucleo.usuario.entity.Usuario;
 import com.mjrenew.mjrenew_backend.propietario.dto.DimensionResponse;
 import com.mjrenew.mjrenew_backend.propietario.repository.DimensionRepository;
 import com.mjrenew.mjrenew_backend.propietario.repository.FotografiaAntiguedadRepository;
+import com.mjrenew.mjrenew_backend.restaurador.repository.AvanceRestauracionRepository;
 import com.mjrenew.mjrenew_backend.transaccion.dto.StripeCheckoutSession;
 import com.mjrenew.mjrenew_backend.transaccion.service.StripeCheckoutService;
 import org.slf4j.Logger;
@@ -43,6 +43,7 @@ public class CatalogoAntiguedadService {
     private final StripeCheckoutService stripeCheckoutService;
     private final CatalogoCompraReservaService compraReservaService;
     private final VigenciaCatalogoService vigencia;
+    private final AvanceRestauracionRepository avances;
 
 
     public CatalogoAntiguedadService(
@@ -52,7 +53,8 @@ public class CatalogoAntiguedadService {
             CatalogoAntiguedadMapper catalogoMapper,
             StripeCheckoutService stripeCheckoutService,
             CatalogoCompraReservaService compraReservaService,
-            VigenciaCatalogoService vigencia
+            VigenciaCatalogoService vigencia,
+            AvanceRestauracionRepository avances
     ) {
 
         this.catalogoRepository = catalogoRepository;
@@ -62,6 +64,7 @@ public class CatalogoAntiguedadService {
         this.stripeCheckoutService = stripeCheckoutService;
         this.compraReservaService = compraReservaService;
         this.vigencia = vigencia;
+        this.avances = avances;
     }
 
 
@@ -78,13 +81,14 @@ public class CatalogoAntiguedadService {
         if (pagina.isEmpty()) return pagina.map(c -> catalogoMapper.toResumen(c, null));
         var ids = pagina.getContent().stream().map(c -> c.getAntiguedad().getAntiguedadesId()).toList();
         var portadas = new HashMap<UUID, String>();
-        for (var foto : fotografiaRepository.findByAntiguedad_AntiguedadesIdInAndTipoFotografiaOrderBySubidaEnFotografiaAsc(ids, TipoFotografia.ESTADO_INICIAL)) {
-            portadas.putIfAbsent(foto.getAntiguedad().getAntiguedadesId(), foto.getUrlAlmacenFotografia());
+        for (var foto : fotografiaRepository.buscarFotografiasPublicasCatalogo(ids, EnumSet.of(TipoFotografia.ESTADO_INICIAL), TipoFotografia.AVANCE)) {
+            portadas.putIfAbsent(foto.getAntiguedadId(), foto.getUrl());
         }
         return pagina.map(c -> catalogoMapper.toResumen(c, portadas.get(c.getAntiguedad().getAntiguedadesId())));
     }
 
 
+    @Transactional(readOnly = true)
     public CatalogoAntiguedadDetalleResponse obtenerDetalle(
             UUID catalogoId, UUID compradorActualId
     ) {
@@ -92,10 +96,14 @@ public class CatalogoAntiguedadService {
         CatalogoAntiguedad catalogo =
                 buscarOFallar(catalogoId, compradorActualId);
 
-        String urlFotoPortada =
-                obtenerUrlFotoPortada(
-                        catalogo.getAntiguedad()
-                );
+        var antiguedadId = catalogo.getAntiguedad().getAntiguedadesId();
+        var fotos = new EnumMap<TipoFotografia, List<String>>(TipoFotografia.class);
+        for (var foto : fotografiaRepository.buscarFotografiasPublicasCatalogo(List.of(antiguedadId),
+                EnumSet.of(TipoFotografia.ESTADO_INICIAL, TipoFotografia.AVANCE, TipoFotografia.ESTADO_FINAL), TipoFotografia.AVANCE)) {
+            fotos.computeIfAbsent(foto.getTipo(), tipo -> new ArrayList<>()).add(foto.getUrl());
+        }
+        var iniciales = fotos.getOrDefault(TipoFotografia.ESTADO_INICIAL, List.of());
+        String urlFotoPortada = iniciales.isEmpty() ? null : iniciales.getFirst();
 
         DimensionResponse dimension =
                 dimensionRepository
@@ -117,7 +125,11 @@ public class CatalogoAntiguedadService {
         return catalogoMapper.toDetalle(
                 catalogo,
                 urlFotoPortada,
-                dimension
+                dimension,
+                iniciales,
+                fotos.getOrDefault(TipoFotografia.AVANCE, List.of()),
+                fotos.getOrDefault(TipoFotografia.ESTADO_FINAL, List.of()),
+                avances.buscarProcesoPublico(antiguedadId)
         );
     }
 
@@ -157,22 +169,6 @@ public class CatalogoAntiguedadService {
                     "El enlace de pago está pendiente de conciliación. Intenta de nuevo", ex);
         }
         return new UrlPagoStripeResponse(checkout.urlPagoStripe());
-    }
-
-
-    private String obtenerUrlFotoPortada(
-            Antiguedad antiguedad
-    ) {
-
-        return fotografiaRepository
-                .findFirstByAntiguedad_AntiguedadesIdAndTipoFotografiaOrderBySubidaEnFotografiaAsc(
-                        antiguedad.getAntiguedadesId(),
-                        TipoFotografia.ESTADO_INICIAL
-                )
-                .map(foto ->
-                        foto.getUrlAlmacenFotografia()
-                )
-                .orElse(null);
     }
 
 

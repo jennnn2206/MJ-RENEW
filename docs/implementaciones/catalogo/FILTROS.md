@@ -41,6 +41,8 @@ Las tarjetas, etiquetas y errores se crean con nodos DOM y `textContent`, evitan
 
 RF-022 sigue **parcial** respecto de todos los filtros enumerados en el ERS:
 
+La [ficha pública](FICHA_PUBLICA.md) se amplió posteriormente con fotografías antes/durante/después, proceso y crédito al restaurador. Las portadas del catálogo también excluyen evidencias asociadas a traslados.
+
 - Ciudad: el modelo actual guarda un domicilio libre en el usuario y no una ciudad estructurada por antigüedad. Falta definir y registrar ese dato para obtener resultados fiables.
 - Estado «En restauración»: el flujo actual publica antigüedades después de la restauración. Falta resolver ese filtro frente al flujo oficial; no se habilitan nuevas ventas durante la restauración.
 - El panel de comprador conserva su interfaz anterior de búsqueda/favoritos; esta integración visual corresponde al catálogo público.

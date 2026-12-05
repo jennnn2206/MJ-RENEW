@@ -43,7 +43,7 @@ La carga del detalle descarta respuestas de solicitudes anteriores. Los textos d
 
 Se usan `precio_mxn_catalogo` y `ultima_actualizacion_precio_catalogo` existentes. No se requiere migración. Los DTO públicos del catálogo conservan sus campos; los datos privados de edición solo se incluyen en la ficha del propietario.
 
-Este avance implementa la edición de precio de RF-021. La vigencia está documentada en [VIGENCIA.md](VIGENCIA.md). El cierre completo de RF-021/RF-022 requiere revisar los demás criterios de la ficha pública y los filtros pendientes, además de la validación del flujo en despliegue.
+Este avance implementa la edición de precio de RF-021. La vigencia está documentada en [VIGENCIA.md](VIGENCIA.md). Posteriormente se amplió la [ficha pública](FICHA_PUBLICA.md) con galerías, proceso y crédito al restaurador. Siguen pendientes los filtros de ciudad/estado de RF-022 y la validación del flujo completo en despliegue.
 
 ## Validación
 

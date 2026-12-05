@@ -151,7 +151,7 @@ class CatalogoFiltrosIntegrationTest {
         var datos = consultar(parametros("precioMin", "0.11", "precioMax", "0.11"));
         for (var item : datos.path("content")) if (item.path("catalogoId").asText().equals(mesaColonial.toString()))
             assertEquals("https://almacen.example/portada-0.jpg", item.path("urlFotoPortada").asText());
-        verify(fotografias, times(1)).findByAntiguedad_AntiguedadesIdInAndTipoFotografiaOrderBySubidaEnFotografiaAsc(any(), eq(TipoFotografia.ESTADO_INICIAL));
+        verify(fotografias, times(1)).buscarFotografiasPublicasCatalogo(anyCollection(), eq(Set.of(TipoFotografia.ESTADO_INICIAL)), eq(TipoFotografia.AVANCE));
         verify(fotografias, never()).findFirstByAntiguedad_AntiguedadesIdAndTipoFotografiaOrderBySubidaEnFotografiaAsc(any(), any());
     }
 

@@ -7,6 +7,7 @@ import com.mjrenew.mjrenew_backend.propietario.dto.DimensionResponse;
 
 import java.math.BigDecimal;
 import java.util.UUID;
+import java.util.List;
 
 public record CatalogoAntiguedadDetalleResponse(
         UUID catalogoId,
@@ -18,6 +19,17 @@ public record CatalogoAntiguedadDetalleResponse(
         String procedenciaMueble,
         BigDecimal precioMxn,
         DimensionResponse dimension,
-        String urlFotoPortada
+        String urlFotoPortada,
+        String nombreCompletoRestaurador,
+        List<String> fotosEstadoInicial,
+        List<String> fotosDuranteRestauracion,
+        List<String> fotosEstadoFinal,
+        List<ProcesoRestauracionCatalogoResponse> procesoRestauracion
 ) {
+    public CatalogoAntiguedadDetalleResponse(UUID catalogoId, UUID antiguedadId, TipoMueble tipoMueble,
+            EstiloMueble estiloMueble, MaterialMueble materialMueble, String descripcionDaniosAntiguedad,
+            String procedenciaMueble, BigDecimal precioMxn, DimensionResponse dimension, String urlFotoPortada) {
+        this(catalogoId, antiguedadId, tipoMueble, estiloMueble, materialMueble, descripcionDaniosAntiguedad,
+                procedenciaMueble, precioMxn, dimension, urlFotoPortada, null, List.of(), List.of(), List.of(), List.of());
+    }
 }
