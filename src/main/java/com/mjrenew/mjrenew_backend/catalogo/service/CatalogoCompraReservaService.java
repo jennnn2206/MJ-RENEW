@@ -26,11 +26,13 @@ import java.util.UUID;
 public class CatalogoCompraReservaService {
     private final CatalogoAntiguedadRepository catalogos;
     private final TransaccionBancariaRepository transacciones;
+    private final VigenciaCatalogoService vigencia;
 
     public CatalogoCompraReservaService(CatalogoAntiguedadRepository catalogos,
-                                        TransaccionBancariaRepository transacciones) {
+                                        TransaccionBancariaRepository transacciones, VigenciaCatalogoService vigencia) {
         this.catalogos = catalogos;
         this.transacciones = transacciones;
+        this.vigencia = vigencia;
     }
 
     public record ReservaCompra(TransaccionBancaria pago, String referenciaStripe) {}
@@ -66,6 +68,9 @@ public class CatalogoCompraReservaService {
             return new ReservaCompra(pago, catalogo.getIdLinkStripeCatalogo());
         }
 
+        if (!vigencia.estaVigente(catalogo)) {
+            throw new SolicitudInvalidaException("La publicación venció y ya no está disponible para compra");
+        }
         if (antiguedad.getEstadoActualAntiguedad() != EstadoAntiguedad.EN_CATALOGO) {
             throw new TransicionEstadoInvalidaException(
                     "La antigüedad debe estar en EN_CATALOGO para iniciar una compra");

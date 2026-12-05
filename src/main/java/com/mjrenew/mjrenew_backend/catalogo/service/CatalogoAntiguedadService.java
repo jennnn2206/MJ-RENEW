@@ -42,6 +42,7 @@ public class CatalogoAntiguedadService {
     private final CatalogoAntiguedadMapper catalogoMapper;
     private final StripeCheckoutService stripeCheckoutService;
     private final CatalogoCompraReservaService compraReservaService;
+    private final VigenciaCatalogoService vigencia;
 
 
     public CatalogoAntiguedadService(
@@ -50,7 +51,8 @@ public class CatalogoAntiguedadService {
             DimensionRepository dimensionRepository,
             CatalogoAntiguedadMapper catalogoMapper,
             StripeCheckoutService stripeCheckoutService,
-            CatalogoCompraReservaService compraReservaService
+            CatalogoCompraReservaService compraReservaService,
+            VigenciaCatalogoService vigencia
     ) {
 
         this.catalogoRepository = catalogoRepository;
@@ -59,6 +61,7 @@ public class CatalogoAntiguedadService {
         this.catalogoMapper = catalogoMapper;
         this.stripeCheckoutService = stripeCheckoutService;
         this.compraReservaService = compraReservaService;
+        this.vigencia = vigencia;
     }
 
 
@@ -70,7 +73,7 @@ public class CatalogoAntiguedadService {
         }
         var orden = pageable.getSort().isSorted() ? pageable.getSort() : Sort.by(Sort.Direction.DESC, "publicadaEnCatalogo");
         if (orden.getOrderFor("catalogoAntiguedadId") == null) orden = orden.and(Sort.by("catalogoAntiguedadId"));
-        var pagina = catalogoRepository.findAll(CatalogoSpecifications.filtrar(filtros),
+        var pagina = catalogoRepository.findAll(CatalogoSpecifications.filtrar(filtros, vigencia.ahora()),
                 PageRequest.of(pageable.getPageNumber(), Math.min(pageable.getPageSize(), 50), orden));
         if (pagina.isEmpty()) return pagina.map(c -> catalogoMapper.toResumen(c, null));
         var ids = pagina.getContent().stream().map(c -> c.getAntiguedad().getAntiguedadesId()).toList();
@@ -189,7 +192,7 @@ public class CatalogoAntiguedadService {
                 && compradorActualId.equals(catalogo.getComprador().getUsuariosId())
                 && catalogo.getAntiguedad().getEstadoActualAntiguedad() == EstadoAntiguedad.LINK_PAGO_ENVIADO
                 && catalogo.getCompletadaEnCatalogo() == null;
-        if (!Boolean.TRUE.equals(catalogo.getActivaCatalogo()) && !reservaPropia) {
+        if ((!Boolean.TRUE.equals(catalogo.getActivaCatalogo()) || !vigencia.estaVigente(catalogo)) && !reservaPropia) {
             throw new RecursoNoEncontradoException(
                     "No existe una antigüedad disponible en catálogo con id " + catalogoId);
         }

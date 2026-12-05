@@ -35,7 +35,7 @@ Los avisos de bandeja se generan aunque el correo esté deshabilitado. El envío
 
 ## Vigencia del catálogo
 
-Este avance usa el vencimiento ya guardado. La política de vigencia, los filtros del catálogo y la desactivación automática al vencer son pendientes separados del catálogo. El flujo existente fija el vencimiento al publicar; este aviso no acredita el cierre completo de RF-021.
+Este aviso usa el vencimiento ya guardado y no acredita el cierre completo de RF-021. Posteriormente se añadieron los [filtros del catálogo](../catalogo/FILTROS.md) y el [control de vigencia y desactivación automática](../catalogo/VIGENCIA.md), que conservan las fechas existentes.
 
 ## Migración local
 

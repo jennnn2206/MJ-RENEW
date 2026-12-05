@@ -36,7 +36,14 @@ public interface CatalogoAntiguedadRepository extends JpaRepository<CatalogoAnti
     List<UUID> buscarAvisosExpiracionPendientes(@Param("ahora") OffsetDateTime ahora,
                                               @Param("limite") OffsetDateTime limite, @Param("cantidad") int cantidad);
 
-    Page<CatalogoAntiguedad> findByActivaCatalogoTrue(Pageable pageable);
+    @Query(value = """
+            select c.catalogo_antiguedad_id from catalogo_antiguedad c
+            join antiguedades a on a.antiguedades_id = c.antiguedad_id
+            where c.activa_catalogo = true and c.comprador_id is null and c.completada_en_catalogo is null
+              and a.estado_actual_antiguedad = 'EN_CATALOGO' and c.expira_en_catalogo <= :ahora
+            order by c.expira_en_catalogo, c.catalogo_antiguedad_id limit :cantidad
+            """, nativeQuery = true)
+    List<UUID> buscarPublicacionesVencidas(@Param("ahora") OffsetDateTime ahora, @Param("cantidad") int cantidad);
 
     // Solo compras realmente confirmadas por Stripe del comprador autenticado.
     @EntityGraph(attributePaths = "antiguedad")

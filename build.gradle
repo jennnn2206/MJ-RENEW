@@ -41,4 +41,5 @@ tasks.named('test') {
 	systemProperty 'mjrenew.notificaciones.correo-habilitado', 'false'
 	// Los recordatorios se invocan explícitamente con datos y reloj de prueba.
 	systemProperty 'mjrenew.notificaciones.recordatorios-habilitados', 'false'
+	systemProperty 'mjrenew.catalogo.vencimientos-habilitados', 'false'
 }

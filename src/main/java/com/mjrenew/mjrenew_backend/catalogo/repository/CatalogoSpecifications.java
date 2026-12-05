@@ -6,14 +6,16 @@ import com.mjrenew.mjrenew_backend.nucleo.enums.TipoMueble;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.domain.Specification;
 import java.text.Normalizer;
+import java.time.OffsetDateTime;
 import java.util.*;
 
 public final class CatalogoSpecifications {
     private CatalogoSpecifications() {}
-    public static Specification<CatalogoAntiguedad> filtrar(CatalogoFiltrosRequest filtros) {
+    public static Specification<CatalogoAntiguedad> filtrar(CatalogoFiltrosRequest filtros, OffsetDateTime ahora) {
         return (root, query, cb) -> {
             var condiciones = new ArrayList<Predicate>();
             condiciones.add(cb.isTrue(root.get("activaCatalogo")));
+            condiciones.add(cb.greaterThan(root.get("expiraEnCatalogo"), ahora));
             var antiguedad = root.join("antiguedad");
             if (filtros.tipos() != null && !filtros.tipos().isEmpty()) condiciones.add(antiguedad.get("tipoMueble").in(filtros.tipos()));
             if (filtros.material() != null) condiciones.add(cb.equal(antiguedad.get("materialMueble"), filtros.material()));

@@ -2,6 +2,7 @@ package com.mjrenew.mjrenew_backend.transaccion.service;
 
 import com.mjrenew.mjrenew_backend.catalogo.entity.CatalogoAntiguedad;
 import com.mjrenew.mjrenew_backend.catalogo.repository.CatalogoAntiguedadRepository;
+import com.mjrenew.mjrenew_backend.catalogo.service.VigenciaCatalogoService;
 import com.mjrenew.mjrenew_backend.nucleo.antiguedad.entity.Antiguedad;
 import com.mjrenew.mjrenew_backend.nucleo.antiguedad.repository.AntiguedadRepository;
 import com.mjrenew.mjrenew_backend.nucleo.enums.EstadoAntiguedad;
@@ -37,6 +38,7 @@ public class StripePagoEstadoService {
     private final CatalogoAntiguedadRepository catalogos;
     private final LiberacionPropietarioService liberacionPropietarioService;
     private final ApplicationEventPublisher eventos;
+    private final VigenciaCatalogoService vigencia;
     private final boolean entornoProduccion;
 
     public StripePagoEstadoService(TransaccionBancariaRepository transacciones,
@@ -44,12 +46,14 @@ public class StripePagoEstadoService {
                                    CatalogoAntiguedadRepository catalogos,
                                    LiberacionPropietarioService liberacionPropietarioService,
                                    ApplicationEventPublisher eventos,
+                                   VigenciaCatalogoService vigencia,
                                    @Value("${stripe.secret-key}") String stripeSecretKey) {
         this.transacciones = transacciones;
         this.antiguedades = antiguedades;
         this.catalogos = catalogos;
         this.liberacionPropietarioService = liberacionPropietarioService;
         this.eventos = eventos;
+        this.vigencia = vigencia;
         this.entornoProduccion = stripeSecretKey.startsWith("sk_live_");
     }
 
@@ -140,7 +144,7 @@ public class StripePagoEstadoService {
             // Un evento antiguo no puede liberar una reserva que ya pertenece a otra sesión.
             if (Objects.equals(sesion.sesionId(), catalogo.getIdLinkStripeCatalogo())) {
                 antiguedad.setEstadoActualAntiguedad(EstadoAntiguedad.EN_CATALOGO);
-                catalogo.setActivaCatalogo(true);
+                catalogo.setActivaCatalogo(vigencia.estaVigente(catalogo));
                 catalogo.setComprador(null);
                 catalogo.setIdLinkStripeCatalogo(null);
                 catalogo.setUrlLinkPagoCatalogo(null);

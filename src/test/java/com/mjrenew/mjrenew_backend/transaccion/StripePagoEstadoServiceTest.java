@@ -2,6 +2,7 @@ package com.mjrenew.mjrenew_backend.transaccion;
 
 import com.mjrenew.mjrenew_backend.catalogo.entity.CatalogoAntiguedad;
 import com.mjrenew.mjrenew_backend.catalogo.repository.CatalogoAntiguedadRepository;
+import com.mjrenew.mjrenew_backend.catalogo.service.VigenciaCatalogoService;
 import com.mjrenew.mjrenew_backend.nucleo.antiguedad.entity.Antiguedad;
 import com.mjrenew.mjrenew_backend.nucleo.antiguedad.repository.AntiguedadRepository;
 import com.mjrenew.mjrenew_backend.nucleo.enums.*;
@@ -23,6 +24,9 @@ import com.mjrenew.mjrenew_backend.nucleo.notificacion.NotificacionRestauracionE
 import com.mjrenew.mjrenew_backend.nucleo.notificacion.TipoNotificacion;
 
 import java.math.BigDecimal;
+import java.time.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -44,7 +48,8 @@ class StripePagoEstadoServiceTest {
     @BeforeEach
     void preparar() {
         servicio = new StripePagoEstadoService(transacciones, antiguedades, catalogos,
-                liberacionPropietarioService, eventos, "sk_test_fake");
+                liberacionPropietarioService, eventos,
+                new VigenciaCatalogoService(catalogos, Clock.fixed(Instant.parse("2026-12-05T12:00:00Z"), ZoneOffset.UTC)), "sk_test_fake");
         sesionId = "cs_test_" + UUID.randomUUID();
         antiguedad = new Antiguedad();
         antiguedad.setAntiguedadesId(UUID.randomUUID());
@@ -152,8 +157,9 @@ class StripePagoEstadoServiceTest {
         verifyNoInteractions(eventos);
     }
 
-    @Test
-    void pagoVentaConfirmadoPreparaLiberacionAlPropietario() {
+    @ParameterizedTest
+    @ValueSource(ints = {-1, 1})
+    void pagoVentaConfirmadoPreparaLiberacionAunqueLaPublicacionYaHayaVencido(int dias) {
         transaccion.setTipoTransaccion(TipoTransaccion.PAGO_VENTA);
         antiguedad.setEstadoActualAntiguedad(EstadoAntiguedad.LINK_PAGO_ENVIADO);
 
@@ -170,6 +176,7 @@ class StripePagoEstadoServiceTest {
         catalogo.setComprador(comprador);
         catalogo.setIdLinkStripeCatalogo(sesionId);
         catalogo.setActivaCatalogo(false);
+        catalogo.setExpiraEnCatalogo(OffsetDateTime.parse("2026-12-05T12:00:00Z").plusDays(dias));
         transaccion.setCatalogoAntiguedad(catalogo);
         transaccion.setOriginator(comprador);
         transaccion.setBeneficiario(propietario);
@@ -192,8 +199,9 @@ class StripePagoEstadoServiceTest {
         verifyNoMoreInteractions(eventos);
     }
 
-    @Test
-    void pagoDeVentaExpiradoLiberaReserva() {
+    @ParameterizedTest
+    @ValueSource(ints = {-1, 0, 1})
+    void pagoDeVentaExpiradoLiberaReservaSinReactivarUnaPublicacionVencida(int segundos) {
         transaccion.setTipoTransaccion(TipoTransaccion.PAGO_VENTA);
         antiguedad.setEstadoActualAntiguedad(EstadoAntiguedad.LINK_PAGO_ENVIADO);
         CatalogoAntiguedad catalogo = new CatalogoAntiguedad();
@@ -201,6 +209,9 @@ class StripePagoEstadoServiceTest {
         catalogo.setCatalogoAntiguedadId(catalogoId);
         catalogo.setIdLinkStripeCatalogo(sesionId);
         catalogo.setActivaCatalogo(false);
+        catalogo.setExpiraEnCatalogo(OffsetDateTime.parse("2026-12-05T12:00:00Z").plusSeconds(segundos));
+        catalogo.setComprador(new Usuario());
+        catalogo.setUrlLinkPagoCatalogo("https://checkout.stripe.test/reserva");
         transaccion.setCatalogoAntiguedad(catalogo);
         simularPersistencia();
         when(antiguedades.bloquearParaConfirmarPago(antiguedad.getAntiguedadesId()))
@@ -210,7 +221,10 @@ class StripePagoEstadoServiceTest {
                 650000L, "mxn", "expired", "unpaid"));
         assertEquals(EstadoTransaccion.FALLIDA, transaccion.getEstadoTransaccion());
         assertEquals(EstadoAntiguedad.EN_CATALOGO, antiguedad.getEstadoActualAntiguedad());
-        assertTrue(catalogo.getActivaCatalogo());
+        assertEquals(segundos > 0, catalogo.getActivaCatalogo());
+        assertNull(catalogo.getComprador());
+        assertNull(catalogo.getIdLinkStripeCatalogo());
+        assertNull(catalogo.getUrlLinkPagoCatalogo());
     }
 
     @Test

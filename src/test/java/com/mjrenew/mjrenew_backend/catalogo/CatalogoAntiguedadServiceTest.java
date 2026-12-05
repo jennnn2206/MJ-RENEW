@@ -5,6 +5,7 @@ import com.mjrenew.mjrenew_backend.catalogo.mapper.CatalogoAntiguedadMapper;
 import com.mjrenew.mjrenew_backend.catalogo.repository.CatalogoAntiguedadRepository;
 import com.mjrenew.mjrenew_backend.catalogo.service.CatalogoAntiguedadService;
 import com.mjrenew.mjrenew_backend.catalogo.service.CatalogoCompraReservaService;
+import com.mjrenew.mjrenew_backend.catalogo.service.VigenciaCatalogoService;
 import com.mjrenew.mjrenew_backend.catalogo.service.CheckoutPendienteException;
 import com.mjrenew.mjrenew_backend.nucleo.antiguedad.entity.Antiguedad;
 import com.mjrenew.mjrenew_backend.nucleo.enums.EstadoAntiguedad;
@@ -19,11 +20,11 @@ import com.mjrenew.mjrenew_backend.transaccion.service.StripeCheckoutService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.*;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -39,7 +40,7 @@ class CatalogoAntiguedadServiceTest {
     @Mock CatalogoCompraReservaService reservas;
     @Mock CatalogoAntiguedadMapper mapper;
     @Mock StripeCheckoutService stripe;
-    @InjectMocks CatalogoAntiguedadService servicio;
+    CatalogoAntiguedadService servicio;
 
     UUID catalogoId;
     CatalogoAntiguedad catalogo;
@@ -48,6 +49,9 @@ class CatalogoAntiguedadServiceTest {
 
     @BeforeEach
     void preparar() {
+        var clock = Clock.fixed(Instant.parse("2026-12-05T12:00:00Z"), ZoneOffset.UTC);
+        servicio = new CatalogoAntiguedadService(catalogos, fotografias, dimensiones, mapper, stripe,
+                reservas, new VigenciaCatalogoService(catalogos, clock));
         catalogoId = UUID.randomUUID();
         Usuario propietario = new Usuario();
         propietario.setUsuariosId(UUID.randomUUID());
@@ -62,6 +66,7 @@ class CatalogoAntiguedadServiceTest {
         catalogo.setAntiguedad(antiguedad);
         catalogo.setPrecioMxnCatalogo(new BigDecimal("1250.00"));
         catalogo.setActivaCatalogo(true);
+        catalogo.setExpiraEnCatalogo(OffsetDateTime.parse("2026-12-06T12:00:00Z"));
     }
 
     @Test
