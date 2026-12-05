@@ -1600,6 +1600,7 @@ img[data-lightbox]:focus-visible {
 .panel-transportista .request-card-meta .meta-item { gap: 6px; }
 .panel-transportista .request-card-header > div { min-width: 0; }
 .panel-transportista .request-card h4 { overflow-wrap: anywhere; }
+.catalogo-paginacion { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 @media (max-width: 768px) {
   .panel-transportista .dashboard-layout { grid-template-rows: auto 1fr; }
   .panel-transportista .transportista-perfil { display: none; }

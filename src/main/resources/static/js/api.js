@@ -129,8 +129,15 @@ const Api = {
     },
 
     // ── CATÁLOGO (público) ─────────────────────────────────────
-    explorarCatalogo(page = 0, size = 50) {
-        return this.get(`/api/catalogo/explorarCatalogo?page=${page}&size=${size}`);
+    explorarCatalogo(page = 0, size = 50, filtros = {}) {
+        const params = new URLSearchParams({ page, size });
+        for (const tipo of filtros.tipos || []) params.append('tipos', tipo);
+        for (const campo of ['material', 'estilo', 'precioMin', 'precioMax', 'busqueda']) {
+            if (filtros[campo] !== undefined && filtros[campo] !== null && filtros[campo] !== '') params.set(campo, filtros[campo]);
+        }
+        if (filtros.orden === 'precio-asc') params.append('sort', 'precioMxnCatalogo,asc');
+        else if (filtros.orden === 'precio-desc') params.append('sort', 'precioMxnCatalogo,desc');
+        return this.get(`/api/catalogo/explorarCatalogo?${params}`);
     },
     detallePiezaCatalogo(catalogoId) {
         return this.get(`/api/catalogo/obtenerDetallePiezaCatalogo/${catalogoId}`);

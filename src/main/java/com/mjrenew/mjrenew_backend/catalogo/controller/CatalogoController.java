@@ -3,6 +3,8 @@ package com.mjrenew.mjrenew_backend.catalogo.controller;
 import com.mjrenew.mjrenew_backend.catalogo.dto.CatalogoAntiguedadDetalleResponse;
 import com.mjrenew.mjrenew_backend.catalogo.dto.CatalogoAntiguedadResumenResponse;
 import com.mjrenew.mjrenew_backend.catalogo.dto.UrlPagoStripeResponse;
+import com.mjrenew.mjrenew_backend.catalogo.dto.CatalogoFiltrosRequest;
+import jakarta.validation.Valid;
 import com.mjrenew.mjrenew_backend.catalogo.service.CatalogoAntiguedadService;
 import com.mjrenew.mjrenew_backend.nucleo.security.UsuarioPrincipal;
 import org.springframework.data.domain.Page;
@@ -25,8 +27,9 @@ public class CatalogoController {
     }
 
     @GetMapping("/explorarCatalogo")
-    public ResponseEntity<Page<CatalogoAntiguedadResumenResponse>> explorarCatalogo(Pageable pageable) {
-        return ResponseEntity.ok(catalogoService.explorarCatalogo(pageable));
+    public ResponseEntity<Page<CatalogoAntiguedadResumenResponse>> explorarCatalogo(
+            @Valid @ModelAttribute CatalogoFiltrosRequest filtros, Pageable pageable) {
+        return ResponseEntity.ok(catalogoService.explorarCatalogo(filtros, pageable));
     }
 
     @GetMapping("/obtenerDetallePiezaCatalogo/{catalogoId}")

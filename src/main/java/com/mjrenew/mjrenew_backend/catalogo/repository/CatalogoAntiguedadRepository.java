@@ -4,6 +4,8 @@ import com.mjrenew.mjrenew_backend.catalogo.entity.CatalogoAntiguedad;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -15,7 +17,11 @@ import java.util.UUID;
 import java.util.List;
 import java.time.OffsetDateTime;
 
-public interface CatalogoAntiguedadRepository extends JpaRepository<CatalogoAntiguedad, UUID> {
+public interface CatalogoAntiguedadRepository extends JpaRepository<CatalogoAntiguedad, UUID>, JpaSpecificationExecutor<CatalogoAntiguedad> {
+
+    @Override
+    @EntityGraph(attributePaths = "antiguedad")
+    Page<CatalogoAntiguedad> findAll(Specification<CatalogoAntiguedad> specification, Pageable pageable);
 
     @Query(value = """
             select c.catalogo_antiguedad_id from catalogo_antiguedad c

@@ -3,6 +3,8 @@ package com.mjrenew.mjrenew_backend.catalogo.service;
 import com.mjrenew.mjrenew_backend.catalogo.dto.CatalogoAntiguedadDetalleResponse;
 import com.mjrenew.mjrenew_backend.catalogo.dto.CatalogoAntiguedadResumenResponse;
 import com.mjrenew.mjrenew_backend.catalogo.dto.UrlPagoStripeResponse;
+import com.mjrenew.mjrenew_backend.catalogo.dto.CatalogoFiltrosRequest;
+import com.mjrenew.mjrenew_backend.catalogo.repository.CatalogoSpecifications;
 import com.mjrenew.mjrenew_backend.catalogo.entity.CatalogoAntiguedad;
 import com.mjrenew.mjrenew_backend.catalogo.mapper.CatalogoAntiguedadMapper;
 import com.mjrenew.mjrenew_backend.catalogo.repository.CatalogoAntiguedadRepository;
@@ -21,11 +23,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
+import java.util.*;
 
 @Service
 public class CatalogoAntiguedadService {
@@ -57,20 +62,23 @@ public class CatalogoAntiguedadService {
     }
 
 
-    public Page<CatalogoAntiguedadResumenResponse> explorarCatalogo(
-            Pageable pageable
-    ) {
-
-        return catalogoRepository
-                .findByActivaCatalogoTrue(pageable)
-                .map(catalogo ->
-                        catalogoMapper.toResumen(
-                                catalogo,
-                                obtenerUrlFotoPortada(
-                                        catalogo.getAntiguedad()
-                                )
-                        )
-                );
+    @Transactional(readOnly = true)
+    public Page<CatalogoAntiguedadResumenResponse> explorarCatalogo(CatalogoFiltrosRequest filtros, Pageable pageable) {
+        var permitidos = Set.of("precioMxnCatalogo", "publicadaEnCatalogo", "catalogoAntiguedadId");
+        for (var orden : pageable.getSort()) {
+            if (!permitidos.contains(orden.getProperty())) throw new SolicitudInvalidaException("El criterio de orden del catálogo no es válido");
+        }
+        var orden = pageable.getSort().isSorted() ? pageable.getSort() : Sort.by(Sort.Direction.DESC, "publicadaEnCatalogo");
+        if (orden.getOrderFor("catalogoAntiguedadId") == null) orden = orden.and(Sort.by("catalogoAntiguedadId"));
+        var pagina = catalogoRepository.findAll(CatalogoSpecifications.filtrar(filtros),
+                PageRequest.of(pageable.getPageNumber(), Math.min(pageable.getPageSize(), 50), orden));
+        if (pagina.isEmpty()) return pagina.map(c -> catalogoMapper.toResumen(c, null));
+        var ids = pagina.getContent().stream().map(c -> c.getAntiguedad().getAntiguedadesId()).toList();
+        var portadas = new HashMap<UUID, String>();
+        for (var foto : fotografiaRepository.findByAntiguedad_AntiguedadesIdInAndTipoFotografiaOrderBySubidaEnFotografiaAsc(ids, TipoFotografia.ESTADO_INICIAL)) {
+            portadas.putIfAbsent(foto.getAntiguedad().getAntiguedadesId(), foto.getUrlAlmacenFotografia());
+        }
+        return pagina.map(c -> catalogoMapper.toResumen(c, portadas.get(c.getAntiguedad().getAntiguedadesId())));
     }
 
 
