@@ -278,6 +278,7 @@
 <script th:src="@{/js/data/panel-restaurador.js}"></script>
 <script th:src="@{/js/autenticacion.js}"></script>
 <script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/precio-catalogo.js}"></script>
 <script th:src="@{/js/utilidades.js}"></script>
 <script th:src="@{/js/notificaciones.js}"></script>
 <script th:src="@{/js/bandeja-notificaciones.js}"></script>
@@ -550,12 +551,15 @@
   }
 
   // ── VER DETALLE DE PIEZA ────────────────────────────────────────
+  let solicitudDetallePieza = 0;
   async function abrirDetallePieza(antiguedadId) {
+    const solicitud = ++solicitudDetallePieza;
     const cont = document.getElementById('detalle-pieza-content');
     cont.innerHTML = '<p style="color:var(--ink2)">Cargando...</p>';
     Modal.open('modal-detalle-pieza');
     try {
       const a = await Api.detalleAntiguedad(antiguedadId);
+      if (solicitud !== solicitudDetallePieza) return;
       const info = estadoAntiguedadInfo(a.estadoActualAntiguedad);
       const fotos = a.fotosEstadoInicial || [];
       const dim = a.dimension;
@@ -569,7 +573,7 @@
           <div>
             ${fotos.length ? `
               <div class="modal-gallery" style="margin-bottom:16px">
-                ${fotos.map(f => `<img data-lightbox src="${f}" alt="Foto de la pieza">`).join('')}
+                ${fotos.map(f => `<img data-lightbox src="${Utils.escapeHtml(f)}" alt="Foto de la pieza">`).join('')}
               </div>
             ` : `<p style="color:var(--ink2);margin-bottom:16px">Todavía no registraste fotos de esta pieza.</p>`}
           </div>
@@ -577,15 +581,16 @@
             <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
               <div class="meta-item"><div class="meta-label">Estilo</div><div class="meta-value">${estiloMuebleLabel(a.estiloMueble) || '—'}</div></div>
               <div class="meta-item"><div class="meta-label">Material</div><div class="meta-value">${materialMuebleLabel(a.materialMueble) || '—'}</div></div>
-              <div class="meta-item"><div class="meta-label">Restaurador</div><div class="meta-value">${a.nombreCompletoRestaurador || 'Sin asignar'}</div></div>
+              <div class="meta-item"><div class="meta-label">Restaurador</div><div class="meta-value">${Utils.escapeHtml(a.nombreCompletoRestaurador || 'Sin asignar')}</div></div>
               <div class="meta-item"><div class="meta-label">Dimensiones</div><div class="meta-value">${dim ? `${dim.altoCm ?? '—'} × ${dim.anchoCm ?? '—'} × ${dim.profundidadCm ?? '—'} cm` : 'No registradas'}</div></div>
             </div>
-            ${a.descripcionDaniosAntiguedad ? `<p><strong>Daños:</strong> ${a.descripcionDaniosAntiguedad}</p>` : ''}
-            ${a.procedenciaMueble ? `<p style="margin-top:8px"><strong>Procedencia:</strong> ${a.procedenciaMueble}</p>` : ''}
+            ${a.descripcionDaniosAntiguedad ? `<p><strong>Daños:</strong> ${Utils.escapeHtml(a.descripcionDaniosAntiguedad)}</p>` : ''}
+            ${a.procedenciaMueble ? `<p style="margin-top:8px"><strong>Procedencia:</strong> ${Utils.escapeHtml(a.procedenciaMueble)}</p>` : ''}
           </div>
         </div>
       `;
       Utils.mostrarFotosFinales(cont, a.fotosEstadoFinal);
+      PrecioCatalogo.mostrar(cont, a);
       const recoleccion = a.recoleccion;
       if (recoleccion) {
         Utils.mostrarGaleria(cont, recoleccion.fotos, `Evidencias de recolección · Intento ${recoleccion.numeroIntento}`);
@@ -602,7 +607,10 @@
         cont.append(horario);
       }
     } catch (err) {
-      cont.innerHTML = `<p style="color:var(--error)">${err.message}</p>`;
+      if (solicitud !== solicitudDetallePieza) return;
+      cont.replaceChildren();
+      const error = document.createElement('p'); error.style.color = 'var(--error)'; error.textContent = err.message;
+      cont.append(error);
     }
   }
 

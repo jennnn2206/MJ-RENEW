@@ -8,6 +8,7 @@ import com.mjrenew.mjrenew_backend.propietario.dto.AvisoIntentoFallidoResponse;
 import com.mjrenew.mjrenew_backend.propietario.dto.DimensionResponse;
 import com.mjrenew.mjrenew_backend.propietario.dto.EntregaPropietarioResponse;
 import com.mjrenew.mjrenew_backend.propietario.dto.RecoleccionPropietarioResponse;
+import com.mjrenew.mjrenew_backend.propietario.dto.PublicacionCatalogoPropietarioResponse;
 import com.mjrenew.mjrenew_backend.propietario.entity.Dimension;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -45,10 +46,18 @@ public interface AntiguedadMapper {
     @Mapping(target = "fotosEstadoFinal", source = "fotosEstadoFinal")
     @Mapping(target = "entregaPropietario", source = "entregaPropietario")
     @Mapping(target = "recoleccion", source = "recoleccion")
+    @Mapping(target = "publicacionCatalogo", source = "publicacionCatalogo")
     AntiguedadDetalleResponse toDetalle(Antiguedad antiguedad, DimensionResponse dimension,
                                       List<String> fotosEstadoInicial, List<String> fotosEstadoFinal,
                                       EntregaPropietarioResponse entregaPropietario,
-                                      RecoleccionPropietarioResponse recoleccion);
+                                      RecoleccionPropietarioResponse recoleccion,
+                                      PublicacionCatalogoPropietarioResponse publicacionCatalogo);
+
+    default AntiguedadDetalleResponse toDetalle(Antiguedad antiguedad, DimensionResponse dimension,
+            List<String> fotosEstadoInicial, List<String> fotosEstadoFinal, EntregaPropietarioResponse entrega,
+            RecoleccionPropietarioResponse recoleccion) {
+        return toDetalle(antiguedad, dimension, fotosEstadoInicial, fotosEstadoFinal, entrega, recoleccion, null);
+    }
 
     default AntiguedadDetalleResponse toDetalle(Antiguedad antiguedad, DimensionResponse dimension,
             List<String> fotosEstadoInicial, List<String> fotosEstadoFinal, EntregaPropietarioResponse entrega) {

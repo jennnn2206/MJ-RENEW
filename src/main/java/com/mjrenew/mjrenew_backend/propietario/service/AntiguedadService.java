@@ -89,6 +89,7 @@ public class AntiguedadService {
     private final TrasladoAntiguedadRepository trasladoRepository;
     private final TrasladoAntiguedadService traslados;
     private final ApplicationEventPublisher eventos;
+    private final PrecioCatalogoService preciosCatalogo;
 
     public AntiguedadService(
             AntiguedadRepository antiguedadRepository,
@@ -107,7 +108,8 @@ public class AntiguedadService {
             AlmacenamientoService almacenamientoService,
             TrasladoAntiguedadRepository trasladoRepository,
             TrasladoAntiguedadService traslados,
-            ApplicationEventPublisher eventos
+            ApplicationEventPublisher eventos,
+            PrecioCatalogoService preciosCatalogo
     ) {
         this.antiguedadRepository = antiguedadRepository;
         this.fotografiaRepository = fotografiaRepository;
@@ -126,6 +128,7 @@ public class AntiguedadService {
         this.trasladoRepository = trasladoRepository;
         this.traslados = traslados;
         this.eventos = eventos;
+        this.preciosCatalogo = preciosCatalogo;
     }
 
     @Transactional
@@ -647,7 +650,8 @@ public class AntiguedadService {
                         .map(t -> new EntregaPropietarioResponse(t.getTrasladosAntiguedadId(), t.getFechaAcordadaTraslado(),
                                 t.getHoraInicioAcordadaTraslado(), t.getHoraFinAcordadaTraslado(),
                                 t.getResultadoTraslado(), t.getTransportista() != null)).orElse(null),
-                traslados.obtenerRecoleccionPropietario(antiguedad.getAntiguedadesId())
+                traslados.obtenerRecoleccionPropietario(antiguedad.getAntiguedadesId()),
+                preciosCatalogo.obtener(antiguedad)
         );
     }
 

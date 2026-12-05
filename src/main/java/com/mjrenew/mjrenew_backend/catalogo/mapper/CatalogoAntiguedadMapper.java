@@ -4,6 +4,8 @@ import com.mjrenew.mjrenew_backend.catalogo.dto.CatalogoAntiguedadDetalleRespons
 import com.mjrenew.mjrenew_backend.catalogo.dto.CatalogoAntiguedadResumenResponse;
 import com.mjrenew.mjrenew_backend.catalogo.entity.CatalogoAntiguedad;
 import com.mjrenew.mjrenew_backend.propietario.dto.DimensionResponse;
+import com.mjrenew.mjrenew_backend.propietario.dto.PublicacionCatalogoPropietarioResponse;
+import java.time.OffsetDateTime;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -16,6 +18,14 @@ public interface CatalogoAntiguedadMapper {
     @Mapping(target = "precioMxn", source = "catalogo.precioMxnCatalogo")
     @Mapping(target = "urlFotoPortada", source = "urlFotoPortada")
     CatalogoAntiguedadResumenResponse toResumen(CatalogoAntiguedad catalogo, String urlFotoPortada);
+
+    @Mapping(target = "catalogoId", source = "catalogo.catalogoAntiguedadId")
+    @Mapping(target = "precioMxn", source = "catalogo.precioMxnCatalogo")
+    @Mapping(target = "publicadaEn", source = "catalogo.publicadaEnCatalogo")
+    @Mapping(target = "expiraEn", source = "catalogo.expiraEnCatalogo")
+    @Mapping(target = "ultimaActualizacionPrecioEn", source = "catalogo.ultimaActualizacionPrecioCatalogo")
+    PublicacionCatalogoPropietarioResponse toPublicacionPropietario(CatalogoAntiguedad catalogo,
+            OffsetDateTime proximaActualizacionPrecioEn, boolean disponible, boolean puedeActualizarPrecio);
 
     @Mapping(target = "catalogoId", source = "catalogo.catalogoAntiguedadId")
     @Mapping(target = "antiguedadId", source = "catalogo.antiguedad.antiguedadesId")

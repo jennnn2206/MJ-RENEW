@@ -25,7 +25,7 @@ La exclusión pública y el rechazo de compras no dependen de que la tarea esté
 
 ## Alcance
 
-Se conserva el plazo actual de publicación de 90 días, que está dentro del máximo de un año indicado en RF-021. No se extienden fechas ya guardadas. La renovación/republicación y la edición de precio cada siete días requieren trabajo separado; este avance no acredita RF-021 completo.
+Se conserva el plazo actual de publicación de 90 días, que está dentro del máximo de un año indicado en RF-021. No se extienden fechas ya guardadas. La renovación/republicación requiere trabajo separado. La [edición de precio cada siete días](PRECIO.md) se añadió después del control de vigencia; el cierre completo de RF-021 aún requiere revisar los demás criterios.
 
 La antigüedad conserva su estado de dominio existente; no se inventa un estado de expiración ni se inicia una devolución. RF-025 está excluido del MVP. El aviso de los 30 días anteriores sigue en [EXPIRACION_CATALOGO.md](../notificaciones-restauracion/EXPIRACION_CATALOGO.md).
 

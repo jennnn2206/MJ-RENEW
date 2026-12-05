@@ -82,6 +82,9 @@ const Api = {
     publicarEnCatalogo(antiguedadId, precioMxnCatalogo, direccionRecogidaTaller = null) {
         return this.post(`/api/propietario/publicarEnCatalogo/${antiguedadId}`, { precioMxnCatalogo, direccionRecogidaTaller });
     },
+    actualizarPrecioCatalogo(antiguedadId, precioMxnCatalogo) {
+        return this.post(`/api/propietario/actualizarPrecioCatalogo/${encodeURIComponent(antiguedadId)}`, { precioMxnCatalogo });
+    },
 
     // ── RESTAURADOR ────────────────────────────────────────────
     solicitudesAsignadas(page = 0, size = 50) {

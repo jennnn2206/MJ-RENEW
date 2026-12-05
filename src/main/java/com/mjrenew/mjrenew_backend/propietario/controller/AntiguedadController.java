@@ -7,6 +7,9 @@ import com.mjrenew.mjrenew_backend.propietario.dto.AntiguedadCreateRequest;
 import com.mjrenew.mjrenew_backend.propietario.dto.AntiguedadDetalleResponse;
 import com.mjrenew.mjrenew_backend.propietario.dto.AntiguedadResumenResponse;
 import com.mjrenew.mjrenew_backend.propietario.dto.PublicarEnCatalogoRequest;
+import com.mjrenew.mjrenew_backend.propietario.dto.ActualizarPrecioCatalogoRequest;
+import com.mjrenew.mjrenew_backend.propietario.dto.PublicacionCatalogoPropietarioResponse;
+import com.mjrenew.mjrenew_backend.propietario.service.PrecioCatalogoService;
 import com.mjrenew.mjrenew_backend.propietario.dto.SolicitarEntregaPropietarioRequest;
 import com.mjrenew.mjrenew_backend.propietario.dto.RecoleccionPropietarioResponse;
 import com.mjrenew.mjrenew_backend.propietario.dto.RechazarCotizacionRequest;
@@ -36,13 +39,16 @@ public class AntiguedadController {
 
     private final AntiguedadService antiguedadService;
     private final RestauradorService restauradorService;
+    private final PrecioCatalogoService preciosCatalogo;
 
     public AntiguedadController(
             AntiguedadService antiguedadService,
-            RestauradorService restauradorService
+            RestauradorService restauradorService,
+            PrecioCatalogoService preciosCatalogo
     ) {
         this.antiguedadService = antiguedadService;
         this.restauradorService = restauradorService;
+        this.preciosCatalogo = preciosCatalogo;
     }
 
     @PostMapping(value = "/registrarAntiguedad", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -250,6 +256,14 @@ public class AntiguedadController {
             @PathVariable UUID antiguedadId, @AuthenticationPrincipal UsuarioPrincipal principal) {
         return ResponseEntity.ok(antiguedadService.conservarRestauracion(
                 antiguedadId, principal.getUsuario().getUsuariosId()));
+    }
+
+    @PostMapping("/actualizarPrecioCatalogo/{antiguedadId}")
+    @PreAuthorize("hasRole('PROPIETARIO')")
+    public ResponseEntity<PublicacionCatalogoPropietarioResponse> actualizarPrecioCatalogo(
+            @PathVariable UUID antiguedadId, @Valid @RequestBody ActualizarPrecioCatalogoRequest request,
+            @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ResponseEntity.ok(preciosCatalogo.actualizar(antiguedadId, principal.getUsuario().getUsuariosId(), request));
     }
 
     @PostMapping("/publicarEnCatalogo/{antiguedadId}")

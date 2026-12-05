@@ -41,6 +41,7 @@ class DecisionEnTallerServiceTest {
     @Mock com.mjrenew.mjrenew_backend.transportista.repository.TrasladoAntiguedadRepository traslados;
     @Mock com.mjrenew.mjrenew_backend.transportista.service.TrasladoAntiguedadService logistica;
     @Mock org.springframework.context.ApplicationEventPublisher eventos;
+    @Mock com.mjrenew.mjrenew_backend.propietario.service.PrecioCatalogoService preciosCatalogo;
     @InjectMocks AntiguedadService service;
 
     private final UUID piezaId = UUID.randomUUID();

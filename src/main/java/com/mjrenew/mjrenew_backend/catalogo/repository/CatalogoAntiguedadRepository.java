@@ -54,6 +54,9 @@ public interface CatalogoAntiguedadRepository extends JpaRepository<CatalogoAnti
 
     Optional<CatalogoAntiguedad> findByAntiguedad_AntiguedadesId(UUID antiguedadId);
 
+    @Query("select c.catalogoAntiguedadId from CatalogoAntiguedad c where c.antiguedad.antiguedadesId = :antiguedadId and c.antiguedad.propietario.usuariosId = :propietarioId")
+    Optional<UUID> buscarIdDelPropietario(@Param("antiguedadId") UUID antiguedadId, @Param("propietarioId") UUID propietarioId);
+
     // MJRENEW-STRIPE: solo un comprador puede reservar una antigüedad a la vez.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from CatalogoAntiguedad c where c.catalogoAntiguedadId = :catalogoId")

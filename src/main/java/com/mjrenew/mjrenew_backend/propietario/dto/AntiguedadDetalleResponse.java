@@ -21,6 +21,16 @@ public record AntiguedadDetalleResponse(
         List<String> fotosEstadoInicial,
         List<String> fotosEstadoFinal,
         EntregaPropietarioResponse entregaPropietario,
-        RecoleccionPropietarioResponse recoleccion
+        RecoleccionPropietarioResponse recoleccion,
+        PublicacionCatalogoPropietarioResponse publicacionCatalogo
 ) {
+    public AntiguedadDetalleResponse(UUID antiguedadId, TipoMueble tipoMueble, EstiloMueble estiloMueble,
+            MaterialMueble materialMueble, String descripcionDaniosAntiguedad, String procedenciaMueble,
+            EstadoAntiguedad estadoActualAntiguedad, String nombreCompletoRestaurador, DimensionResponse dimension,
+            List<String> fotosEstadoInicial, List<String> fotosEstadoFinal, EntregaPropietarioResponse entregaPropietario,
+            RecoleccionPropietarioResponse recoleccion) {
+        this(antiguedadId, tipoMueble, estiloMueble, materialMueble, descripcionDaniosAntiguedad, procedenciaMueble,
+                estadoActualAntiguedad, nombreCompletoRestaurador, dimension, fotosEstadoInicial, fotosEstadoFinal,
+                entregaPropietario, recoleccion, null);
+    }
 }
