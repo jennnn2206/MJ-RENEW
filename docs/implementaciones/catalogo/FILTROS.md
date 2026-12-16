@@ -45,7 +45,7 @@ La [ficha pública](FICHA_PUBLICA.md) se amplió posteriormente con fotografías
 
 - Ciudad: el modelo actual guarda un domicilio libre en el usuario y no una ciudad estructurada por antigüedad. Falta definir y registrar ese dato para obtener resultados fiables.
 - Estado «En restauración»: el flujo actual publica antigüedades después de la restauración. Falta resolver ese filtro frente al flujo oficial; no se habilitan nuevas ventas durante la restauración.
-- El panel de comprador conserva su interfaz anterior de búsqueda/favoritos; esta integración visual corresponde al catálogo público.
+- El [panel del comprador](PANEL_COMPRADOR.md) integra desde el 16 de diciembre los filtros combinados, la paginación y la ficha completa. También consulta favoritos fuera de la página actual.
 - El control de vigencia, la exclusión de publicaciones vencidas y su desactivación automática se añadieron posteriormente en [VIGENCIA.md](VIGENCIA.md). El commit inicial de filtros conservaba la disponibilidad basada en `activaCatalogo`.
 
 Estas decisiones no se resuelven cambiando estados, rutas oficiales o estructura de base de datos en este commit. No se requiere migración para los filtros implementados.

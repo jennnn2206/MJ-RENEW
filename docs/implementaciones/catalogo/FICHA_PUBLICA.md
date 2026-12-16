@@ -72,4 +72,4 @@ Las pruebas de PostgreSQL solo crean y eliminan sus datos temporales. El navegad
 | `docs/implementaciones/catalogo/PRECIO.md` | Modificar: enlace al avance de ficha |
 | `docs/implementaciones/catalogo/FILTROS.md` | Modificar: estado de la ficha pública |
 
-RF-022 sigue parcial por ciudad y estado, según [FILTROS.md](FILTROS.md). La integración de filtros avanzados y esta información en la interfaz propia del comprador sigue pendiente. El cierre del MVP requiere además validar el flujo completo en un entorno desplegado.
+RF-022 sigue parcial por ciudad y estado, según [FILTROS.md](FILTROS.md). Los filtros avanzados y esta ficha se integraron en el [panel del comprador](PANEL_COMPRADOR.md) el 16 de diciembre. El cierre del MVP requiere además validar el flujo completo en un entorno desplegado.

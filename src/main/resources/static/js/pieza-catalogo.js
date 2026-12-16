@@ -1,9 +1,16 @@
 // Ficha pública de una antigüedad (RF-021 / RF-022).
-renderHeader(false);
-const catalogoId = new URLSearchParams(window.location.search).get('id');
+const fichaEnPanel = document.getElementById('modal-ficha-catalogo');
+let catalogoId = fichaEnPanel ? null : new URLSearchParams(window.location.search).get('id');
 let piece = null;
 let cargaPieza = 0;
 let compraEnCurso = false;
+
+async function abrirFichaCatalogo(id) {
+    if (compraEnCurso) { Toast.show('Espera a que termine la solicitud de pago.', 'info'); return; }
+    catalogoId = id;
+    Modal.open('modal-ficha-catalogo');
+    return cargarPieza();
+}
 
 function imagenPublica(valor) {
     if (!valor) return null;
@@ -18,7 +25,7 @@ function textoPieza(contenedor, selector, valor) { contenedor.querySelector(sele
 async function cargarPieza() {
     const solicitud = ++cargaPieza;
     piece = null;
-    document.getElementById('related-grid').replaceChildren();
+    document.getElementById('related-grid')?.replaceChildren();
     if (!catalogoId) { mostrarErrorPieza(true); return; }
     const contenedor = document.getElementById('piece-content');
     contenedor.textContent = 'Cargando antigüedad…';
@@ -27,7 +34,7 @@ async function cargarPieza() {
         if (solicitud !== cargaPieza) return;
         piece = respuesta;
         renderPieza();
-        void cargarRelacionadas(respuesta, solicitud);
+        if (document.getElementById('related-grid')) void cargarRelacionadas(respuesta, solicitud);
     } catch (error) {
         if (solicitud !== cargaPieza) return;
         piece = null;
@@ -43,7 +50,10 @@ function mostrarErrorPieza(noEncontrada) {
     titulo.textContent = noEncontrada ? 'Antigüedad no disponible' : 'No se pudo cargar la antigüedad';
     const mensaje = document.createElement('p');
     mensaje.textContent = noEncontrada ? 'La publicación ya no está disponible o el enlace es incorrecto.' : 'Hubo un problema al consultar la ficha. Intenta de nuevo.';
-    const enlace = document.createElement('a'); enlace.href = '/catalogo'; enlace.className = 'btn btn-primary'; enlace.textContent = 'Ver el catálogo';
+    const enlace = document.createElement(fichaEnPanel ? 'button' : 'a');
+    if (fichaEnPanel) enlace.addEventListener('click', () => Modal.close('modal-ficha-catalogo'));
+    else enlace.href = '/catalogo';
+    enlace.className = 'btn btn-primary'; enlace.textContent = fichaEnPanel ? 'Volver al catálogo' : 'Ver el catálogo';
     bloque.append(titulo, mensaje, enlace);
     if (!noEncontrada) {
         const reintentar = document.createElement('button'); reintentar.className = 'btn btn-ghost'; reintentar.textContent = 'Reintentar';
@@ -54,8 +64,9 @@ function mostrarErrorPieza(noEncontrada) {
 
 function renderPieza() {
     const nombre = tipoMuebleLabel(piece.tipoMueble);
-    document.title = `${nombre} — MJ Renew`;
-    document.getElementById('breadcrumb-name').textContent = nombre;
+    if (!fichaEnPanel) document.title = `${nombre} — MJ Renew`;
+    const breadcrumb = document.getElementById('breadcrumb-name');
+    if (breadcrumb) breadcrumb.textContent = nombre;
     const contenedor = document.getElementById('piece-content');
     // Solo estructura constante: todos los datos del servidor se asignan como texto o atributos DOM.
     contenedor.innerHTML = `
@@ -195,9 +206,9 @@ async function confirmPurchase() {
         if (destino.protocol !== 'https:' || destino.hostname !== 'checkout.stripe.com' || destino.username || destino.password || destino.port) {
             throw new Error('Stripe devolvió un enlace de pago inválido.');
         }
-        redirigiendo = true; window.location.assign(destino.href);
+        window.location.assign(destino.href); redirigiendo = true;
     } catch (err) { error.textContent = err.message; error.classList.add('visible'); }
     finally { if (!redirigiendo) { compraEnCurso = false; boton.disabled = false; } }
 }
 
-void cargarPieza();
+if (!fichaEnPanel) { renderHeader(false); void cargarPieza(); }

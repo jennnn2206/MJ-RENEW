@@ -219,6 +219,26 @@ p  { color: var(--ink2); line-height: 1.7; }
 .catalogo-precio-editor { border-top: 1px solid var(--bg3); margin-top: 20px; padding-top: 16px; }
 .catalogo-precio-form { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
 .catalogo-precio-form label { flex: 1 1 200px; min-width: 0; }
+.comprador-filtros { padding: 20px; margin-bottom: 20px; border: 1px solid var(--bg3); border-radius: var(--radius); background: var(--white); }
+.comprador-filtros summary { cursor: pointer; font-weight: 600; }
+.comprador-filtros-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin: 18px 0; }
+.comprador-filtros fieldset { border: 0; min-width: 0; }
+.comprador-filtro-tipos { grid-column: 1 / -1; }
+.comprador-filtros .filter-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.comprador-filtros-activos { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.comprador-resultados { flex-wrap: wrap; gap: 12px; }
+.comprador-catalogo-card { position: relative; }
+.comprador-card-enlace { display: flex; flex-direction: column; flex: 1; }
+.comprador-catalogo-card h3 { font-size: 1.1rem; }
+.comprador-catalogo-card .piece-card-fav { z-index: 1; }
+.comprador-sin-foto { padding: 50px 16px; text-align: center; }
+.dashboard-main { min-width: 0; }
+#modal-ficha-catalogo .piece-gallery, #modal-ficha-catalogo .piece-info-panel { position: static; }
+@media (max-width: 1100px) {
+  .comprador-filtros-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .comprador-filtro-precios { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) { .comprador-filtros-grid { grid-template-columns: minmax(0, 1fr); } }
 .piece-foto-principal { margin: 0; }
 .piece-foto-principal img[hidden] { display: none; }
 .piece-foto-principal figcaption, .piece-pago-nota { color: var(--ink2); font-size: 1rem; margin-top: 12px; }

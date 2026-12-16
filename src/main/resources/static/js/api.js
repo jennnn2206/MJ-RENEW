@@ -143,10 +143,10 @@ const Api = {
         return this.get(`/api/catalogo/explorarCatalogo?${params}`);
     },
     detallePiezaCatalogo(catalogoId) {
-        return this.get(`/api/catalogo/obtenerDetallePiezaCatalogo/${catalogoId}`);
+        return this.get(`/api/catalogo/obtenerDetallePiezaCatalogo/${encodeURIComponent(catalogoId)}`);
     },
     iniciarCompraPiezaCatalogo(catalogoId) {
-        return this.post(`/api/catalogo/iniciarCompraPiezaCatalogo/${catalogoId}`);
+        return this.post(`/api/catalogo/iniciarCompraPiezaCatalogo/${encodeURIComponent(catalogoId)}`);
     },
 
     // ── COMPRADOR: historial real y acuse de recepción ───────
