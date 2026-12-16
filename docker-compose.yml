@@ -6,6 +6,7 @@ services:
       dockerfile: Dockerfile.minio
 
     container_name: mjrenew-minio
+    restart: unless-stopped
 
     ports:
       - "9000:9000"

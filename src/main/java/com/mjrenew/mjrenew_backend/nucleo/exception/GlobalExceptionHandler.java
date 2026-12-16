@@ -2,6 +2,7 @@ package com.mjrenew.mjrenew_backend.nucleo.exception;
 
 import com.mjrenew.mjrenew_backend.transaccion.service.StripeTransaccionAunNoVisibleException;
 import com.mjrenew.mjrenew_backend.catalogo.service.CheckoutPendienteException;
+import com.mjrenew.mjrenew_backend.nucleo.almacenamiento.AlmacenamientoNoDisponibleException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -26,6 +27,11 @@ import java.util.List;
 public class GlobalExceptionHandler {
     // MJRENEW-FLUJO: registrar la causa raíz del 500 en la consola sin exponerla al frontend.
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(AlmacenamientoNoDisponibleException.class)
+    public ResponseEntity<ErrorResponse> manejarAlmacenamientoNoDisponible(AlmacenamientoNoDisponibleException ex) {
+        return construirRespuesta(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+    }
 
     @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ErrorResponse> manejarMetodoNoPermitido(
