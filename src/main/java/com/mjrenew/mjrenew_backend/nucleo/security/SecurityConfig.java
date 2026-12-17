@@ -32,7 +32,7 @@ public class SecurityConfig {
             "/", "/login", "/registro", "/verificar-correo", "/catalogo", "/pieza",
             "/recuperar-contrasena", "/restablecer-contrasena",
             "/comprador", "/propietario", "/restaurador",
-            "/transportista", "/administrador",
+            "/transportista", "/administrador", "/perfil-restaurador",
             "/css/**", "/js/**"
     };
 
@@ -41,7 +41,7 @@ public class SecurityConfig {
             "/api/auth/verificarCorreo", "/api/auth/reenviarVerificacionCorreo",
             "/api/auth/solicitarRecuperacionContrasena", "/api/auth/restablecerContrasena",
             "/api/catalogo/explorarCatalogo", "/api/catalogo/obtenerDetallePiezaCatalogo/**",
-            "/webhook/stripe"
+            "/api/restaurador/obtenerPerfilPublico/**", "/webhook/stripe"
     };
 
     @Bean

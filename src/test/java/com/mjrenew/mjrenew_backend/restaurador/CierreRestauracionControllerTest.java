@@ -30,6 +30,7 @@ class CierreRestauracionControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean RestauradorService restauraciones;
     @MockitoBean CierreRestauracionService cierres;
+    @MockitoBean com.mjrenew.mjrenew_backend.restaurador.service.PortafolioRestauradorService portafolio;
     @MockitoBean com.mjrenew.mjrenew_backend.nucleo.usuario.repository.UsuarioRepository usuarios;
     private final UUID id = UUID.randomUUID();
     private final UUID restauradorId = UUID.randomUUID();

@@ -64,6 +64,7 @@ const Api = {
     buscarRestauradores(page = 0, size = 50, filtros = {}) {
         const params = new URLSearchParams({ page: String(page), size: String(size) });
         if (filtros.especialidad?.trim()) params.set('especialidad', filtros.especialidad.trim());
+        if (filtros.ciudad?.trim()) params.set('ciudad', filtros.ciudad.trim());
         if (filtros.sort) params.set('sort', filtros.sort);
         return this.get(`/api/propietario/buscarRestauradores?${params}`);
     },
@@ -127,9 +128,16 @@ const Api = {
     obtenerPerfilRestaurador() {
         return this.get('/api/restaurador/obtenerPerfilRestaurador');
     },
-    actualizarPerfilRestaurador(data) {
+    actualizarPerfilRestaurador(data, fotos = []) {
+        if (fotos.length) {
+            const form = new FormData();
+            form.append('datos', new Blob([JSON.stringify(data)], { type: 'application/json' }));
+            Array.from(fotos).forEach(foto => form.append('fotos', foto));
+            return this.postForm('/api/restaurador/actualizarPerfilRestaurador', form);
+        }
         return this.post('/api/restaurador/actualizarPerfilRestaurador', data);
     },
+    perfilPublicoRestaurador(id) { return this.get(`/api/restaurador/obtenerPerfilPublico/${encodeURIComponent(id)}`); },
     actualizarDisponibilidadRestaurador(disponibilidadRestaurador) {
         return this.post('/api/restaurador/actualizarDisponibilidadRestaurador', { disponibilidadRestaurador });
     },
@@ -210,7 +218,9 @@ const Api = {
     obtenerRestauradoresPendientes(page = 0, size = 50) {
         return this.get(`/api/administrador/obtenerRestauradoresPendientesAprobacion?page=${page}&size=${size}`);
     },
-    aprobarRestaurador(restauradorId) {
+    aprobarRestaurador(restauradorId, version) {
+        if (version != null) return this._req(`/api/administrador/aprobarRestaurador/${encodeURIComponent(restauradorId)}`,
+            { method: 'POST', headers: { 'If-Match': `"${version}"` } });
         return this.post(`/api/administrador/aprobarRestaurador/${restauradorId}`);
     },
     solicitarEntregaPropietario(antiguedadId, horario) {

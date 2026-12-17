@@ -4,6 +4,7 @@ const BusquedaRestauradores = {
         const modal = document.getElementById('modal-restauradores');
         const form = document.getElementById('restauradores-filtros');
         const especialidad = document.getElementById('restaurador-especialidad');
+        const ciudad = document.getElementById('restaurador-ciudad');
         const orden = document.getElementById('restaurador-orden');
         const lista = document.getElementById('restauradores-list');
         const estado = document.getElementById('restauradores-estado');
@@ -51,14 +52,18 @@ const BusquedaRestauradores = {
         function tarjeta(perfil) {
             const card = document.createElement('div'); card.className = 'request-card';
             card.dataset.restauradorId = perfil.restauradorId;
-            const titulo = document.createElement('h4'); titulo.textContent = perfil.especialidadRestaurador;
+            const titulo = document.createElement('h4'); titulo.textContent = perfil.nombrePublico || perfil.especialidadRestaurador;
+            const datos = document.createElement('p'); datos.textContent = [perfil.especialidadRestaurador, perfil.ciudad].filter(Boolean).join(' · ');
             const experiencia = document.createElement('p');
             experiencia.textContent = `${perfil.anosExperienciaRestaurador ?? 0} años de experiencia`;
             const bio = document.createElement('p'); bio.textContent = perfil.descripcionBioRestaurador || '';
             const boton = document.createElement('button');
             boton.type = 'button'; boton.className = 'btn btn-primary btn-sm'; boton.textContent = 'Seleccionar';
             boton.addEventListener('click', () => elegir(perfil.restauradorId));
-            card.append(titulo, experiencia, bio, boton);
+            const enlace = document.createElement('a'); enlace.textContent = 'Ver perfil y trabajos';
+            enlace.className = 'btn btn-sm'; enlace.href = `/perfil-restaurador?restauradorId=${encodeURIComponent(perfil.restauradorId)}`;
+            enlace.target = '_blank'; enlace.rel = 'noopener';
+            card.append(titulo, datos, experiencia, bio, enlace, boton);
             return card;
         }
 
@@ -94,10 +99,10 @@ const BusquedaRestauradores = {
 
         function aplicar() {
             if (seleccionando) return;
-            if (especialidad.value.trim().length > 150) {
-                mostrarError('La especialidad no puede superar los 150 caracteres.'); return;
+            if (especialidad.value.trim().length > 150 || ciudad.value.trim().length > 100) {
+                mostrarError('Revisa la longitud de la especialidad y la ciudad.'); return;
             }
-            filtros = { especialidad: especialidad.value.trim(), sort: orden.value };
+            filtros = { especialidad: especialidad.value.trim(), ciudad: ciudad.value.trim(), sort: orden.value };
             pagina = 0;
             return cargar();
         }

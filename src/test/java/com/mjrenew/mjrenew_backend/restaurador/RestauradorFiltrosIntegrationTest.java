@@ -115,7 +115,7 @@ class RestauradorFiltrosIntegrationTest {
     void resumenNoIncluyeContactosDomicilioNiDatosDeAutenticacion() throws Exception {
         var pagina = consultar(params("especialidad", marca));
         Set<String> campos = Set.of("restauradorId", "especialidadRestaurador", "anosExperienciaRestaurador",
-                "descripcionBioRestaurador", "disponibilidadRestaurador");
+                "descripcionBioRestaurador", "disponibilidadRestaurador", "nombrePublico", "ciudad", "portafolio", "version");
         for (var perfil : pagina.path("content")) {
             Set<String> recibidos = new HashSet<>(); perfil.fieldNames().forEachRemaining(recibidos::add);
             assertEquals(campos, recibidos);
@@ -237,6 +237,7 @@ class RestauradorFiltrosIntegrationTest {
     private UUID perfil(String especialidad, int experiencia, boolean aprobado, boolean disponible, boolean activo) {
         UUID usuarioId = usuario(TipoUsuario.RESTAURADOR, activo);
         var p = new PerfilRestaurador(); p.setRestaurador(usuarios.getReferenceById(usuarioId));
+        p.setNombrePublico("Taller Prueba"); p.setCiudad("Mérida");
         p.setEspecialidadRestaurador(marca + " " + especialidad); p.setAnosExperienciaRestaurador((short) experiencia);
         p.setDescripcionBioRestaurador("Descripción del trabajo"); p.setAprobadoPorAdminRestaurador(aprobado);
         p.setDisponibilidadRestaurador(disponible ? DisponibilidadRestaurador.DISPONIBLE : DisponibilidadRestaurador.NO_DISPONIBLE);

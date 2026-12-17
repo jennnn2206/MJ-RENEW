@@ -284,7 +284,7 @@ public class AntiguedadService {
                 perfilRestauradorRepository
                         .bloquearPorRestauradorId(request.restauradorId())
                         .filter(perfil -> perfil.getDisponibilidadRestaurador() == DisponibilidadRestaurador.DISPONIBLE
-                                && Boolean.TRUE.equals(perfil.getAprobadoPorAdminRestaurador())
+                                && Boolean.TRUE.equals(perfil.getAprobadoPorAdminRestaurador()) && perfil.tieneDatosPublicosCompletos()
                                 && Boolean.TRUE.equals(perfil.getRestaurador().getActivoUsuario()))
                         .orElseThrow(() ->
                                 new RecursoNoEncontradoException(

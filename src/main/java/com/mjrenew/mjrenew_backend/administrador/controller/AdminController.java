@@ -97,7 +97,17 @@ public class AdminController {
     }
 
     @PostMapping("/aprobarRestaurador/{restauradorId}")
-    public ResponseEntity<PerfilRestauradorCompletoResponse> aprobarRestaurador(@PathVariable UUID restauradorId) {
-        return ResponseEntity.ok(administradorService.aprobarRestaurador(restauradorId));
+    public ResponseEntity<PerfilRestauradorCompletoResponse> aprobarRestaurador(@PathVariable UUID restauradorId,
+            @RequestHeader(value = "If-Match", required = false) String revision) {
+        Long version = null;
+        if (revision != null) {
+            try {
+                if (!revision.matches("\"[0-9]+\"")) throw new NumberFormatException();
+                version = Long.valueOf(revision.substring(1, revision.length() - 1));
+            } catch (NumberFormatException ex) {
+                throw new com.mjrenew.mjrenew_backend.nucleo.exception.SolicitudInvalidaException("La versión de revisión no es válida");
+            }
+        }
+        return ResponseEntity.ok(administradorService.aprobarRestaurador(restauradorId, version));
     }
 }

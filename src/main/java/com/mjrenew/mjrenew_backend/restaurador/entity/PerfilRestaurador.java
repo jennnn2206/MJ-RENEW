@@ -8,6 +8,9 @@ import jakarta.persistence.*;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import java.util.ArrayList;
+import java.util.List;
+import org.hibernate.annotations.BatchSize;
 
 @Entity
 @Table(name = "perfiles_restaurador")
@@ -21,6 +24,31 @@ public class PerfilRestaurador {
     @OneToOne
     @JoinColumn(name = "restaurador_id", nullable = false, unique = true)
     private Usuario restaurador;
+
+    @Column(name = "nombre_publico_restaurador", length = 100)
+    private String nombrePublico;
+
+    @Column(name = "ciudad_restaurador", length = 100)
+    private String ciudad;
+
+    @Version
+    @Column(name = "version_perfil", nullable = false)
+    private Long version = 0L;
+
+    @OneToMany(mappedBy = "perfil", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("orden ASC, fotografiaId ASC")
+    @BatchSize(size = 50)
+    private List<FotografiaPortafolio> portafolio = new ArrayList<>();
+
+    public String getNombrePublico() { return nombrePublico; }
+    public void setNombrePublico(String nombrePublico) { this.nombrePublico = nombrePublico; }
+    public String getCiudad() { return ciudad; }
+    public void setCiudad(String ciudad) { this.ciudad = ciudad; }
+    public Long getVersion() { return version; }
+    public List<FotografiaPortafolio> getPortafolio() { return portafolio; }
+    public boolean tieneDatosPublicosCompletos() {
+        return nombrePublico != null && !nombrePublico.isBlank() && ciudad != null && !ciudad.isBlank();
+    }
 
     @Column(name = "especialidad_restaurador", length = 150, nullable = false)
     private String especialidadRestaurador;

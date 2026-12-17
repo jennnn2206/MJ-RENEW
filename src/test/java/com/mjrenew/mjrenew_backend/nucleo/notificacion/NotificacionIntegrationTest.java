@@ -87,6 +87,7 @@ class NotificacionIntegrationTest {
         tx.executeWithoutResult(estado -> {
             var perfil = new PerfilRestaurador();
             perfil.setRestaurador(usuarios.getReferenceById(restauradorId));
+            perfil.setNombrePublico("Taller Prueba"); perfil.setCiudad("Mérida");
             perfil.setEspecialidadRestaurador("Madera"); perfil.setAnosExperienciaRestaurador((short) 5);
             perfil.setDisponibilidadRestaurador(DisponibilidadRestaurador.DISPONIBLE);
             perfil.setAprobadoPorAdminRestaurador(true); perfil.setActualizadoEnRestaurador(OffsetDateTime.now());

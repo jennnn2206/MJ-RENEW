@@ -21,6 +21,14 @@ public final class PerfilRestauradorSpecifications {
             condiciones.add(cb.equal(root.get("disponibilidadRestaurador"), DisponibilidadRestaurador.DISPONIBLE));
             condiciones.add(cb.isTrue(root.get("aprobadoPorAdminRestaurador")));
             condiciones.add(cb.isTrue(root.join("restaurador").get("activoUsuario")));
+            condiciones.add(cb.isNotNull(root.get("nombrePublico")));
+            condiciones.add(cb.notEqual(cb.trim(root.get("nombrePublico")), ""));
+            condiciones.add(cb.isNotNull(root.get("ciudad")));
+            condiciones.add(cb.notEqual(cb.trim(root.get("ciudad")), ""));
+            if (filtros.ciudad() != null && !filtros.ciudad().isBlank()) {
+                condiciones.add(cb.equal(cb.function("translate", String.class, cb.lower(cb.trim(root.get("ciudad"))),
+                        cb.literal(ACENTOS), cb.literal(normalizar(ACENTOS))), normalizar(filtros.ciudad().strip())));
+            }
             if (filtros.especialidad() != null && !filtros.especialidad().isBlank()) {
                 String texto = normalizar(filtros.especialidad().strip())
                         .replace("!", "!!").replace("%", "!%").replace("_", "!_");

@@ -27,6 +27,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
+import com.mjrenew.mjrenew_backend.restaurador.service.PortafolioRestauradorService;
+import com.mjrenew.mjrenew_backend.restaurador.dto.PerfilRestauradorPublicoResponse;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import com.mjrenew.mjrenew_backend.restaurador.dto.CotizacionResumenResponse;
@@ -41,14 +43,17 @@ public class RestauradorController {
 
     private final RestauradorService restauradorService;
     private final CierreRestauracionService cierreRestauracionService;
+    private final PortafolioRestauradorService portafolio;
 
 
     public RestauradorController(
             RestauradorService restauradorService,
-            CierreRestauracionService cierreRestauracionService
+            CierreRestauracionService cierreRestauracionService,
+            PortafolioRestauradorService portafolio
     ) {
         this.restauradorService = restauradorService;
         this.cierreRestauracionService = cierreRestauracionService;
+        this.portafolio = portafolio;
     }
 
 
@@ -410,7 +415,7 @@ public class RestauradorController {
      * POST /api/restaurador/actualizarPerfilRestaurador
      */
 
-    @PostMapping("/actualizarPerfilRestaurador")
+    @PostMapping(value = "/actualizarPerfilRestaurador", consumes = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasRole('RESTAURADOR')")
     public ResponseEntity<PerfilRestauradorCompletoResponse>
     actualizarPerfilRestaurador(
@@ -424,11 +429,25 @@ public class RestauradorController {
     ) {
 
         return ResponseEntity.ok(
-                restauradorService.actualizarPerfilRestaurador(
+                portafolio.guardar(
                         principal.getUsuario(),
-                        request
+                        request, java.util.List.of()
                 )
         );
+    }
+
+    @PostMapping(value = "/actualizarPerfilRestaurador", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('RESTAURADOR')")
+    public ResponseEntity<PerfilRestauradorCompletoResponse> actualizarPerfilConFotografias(
+            @Valid @RequestPart("datos") ActualizarPerfilRestauradorRequest datos,
+            @RequestPart(value = "fotos", required = false) java.util.List<MultipartFile> fotos,
+            @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ResponseEntity.ok(portafolio.guardar(principal.getUsuario(), datos, fotos));
+    }
+
+    @GetMapping("/obtenerPerfilPublico/{restauradorId}")
+    public ResponseEntity<PerfilRestauradorPublicoResponse> obtenerPerfilPublico(@PathVariable UUID restauradorId) {
+        return ResponseEntity.ok(restauradorService.obtenerPerfilPublico(restauradorId));
     }
 
 

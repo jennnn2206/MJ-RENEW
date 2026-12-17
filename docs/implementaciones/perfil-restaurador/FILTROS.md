@@ -1,5 +1,7 @@
 # RF-007: búsqueda de restauradores por especialidad
 
+Este documento registra el alcance inicial del commit `77c95b0`. La ciudad, los perfiles públicos y el portafolio se completaron después en [CIERRE_PASO_1.md](CIERRE_PASO_1.md).
+
 Implementación del 17 de diciembre de 2026. Amplía el endpoint existente `GET /api/propietario/buscarRestauradores` e integra los controles en el selector del panel del propietario. Conserva el rol requerido y el contrato `Page<PerfilRestauradorPublicoResponse>`.
 
 ## API y reglas
@@ -34,11 +36,11 @@ Al seleccionar, conserva los IDs de la antigüedad y el restaurador, usa la API 
 
 `Api.buscarRestauradores` mantiene sus dos argumentos originales y añade un tercer objeto opcional de filtros. Los parámetros se serializan con `URLSearchParams`.
 
-## Alcance pendiente
+## Pendientes del avance inicial
 
-**RF-007 sigue parcial respecto al filtro por ciudad.** El modelo actual contiene un domicilio de texto libre en el usuario y no una ciudad estructurada en el perfil. Hace falta definir y capturar ese dato para filtrar de forma fiable; esta implementación no interpreta domicilios particulares como ciudades ni los devuelve al propietario.
+El filtro por ciudad quedó pendiente en este avance inicial y fue resuelto en el cierre del paso 1 mediante un campo explícito del perfil. No se deduce del domicilio particular. Véase la migración y los contratos actuales en [CIERRE_PASO_1.md](CIERRE_PASO_1.md).
 
-No se agregan rutas, estados del AFD, columnas ni migraciones. La ampliación del perfil público con ciudad y portafolio sigue pendiente de su correspondiente definición e implementación.
+Este commit inicial no agregó rutas ni columnas; el cierre posterior añadió la ciudad, la galería y la consulta pública sin cambiar los estados del AFD.
 
 ## Archivos del cambio
 

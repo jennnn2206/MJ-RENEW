@@ -25,6 +25,11 @@ import java.util.List;
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @ExceptionHandler({com.mjrenew.mjrenew_backend.restaurador.service.PerfilDesactualizadoException.class,
+            org.springframework.dao.OptimisticLockingFailureException.class})
+    public ResponseEntity<ErrorResponse> manejarPerfilDesactualizado(RuntimeException ex) {
+        return construirRespuesta(HttpStatus.CONFLICT, "El perfil cambió. Recarga y revisa la versión actual antes de continuar.");
+    }
     // MJRENEW-FLUJO: registrar la causa raíz del 500 en la consola sin exponerla al frontend.
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 

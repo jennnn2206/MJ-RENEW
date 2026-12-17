@@ -17,7 +17,7 @@ async function abrir(t, opciones = {}) {
     page.on('pageerror', error => errores.push(error.message)); t.after(() => assert.deepEqual(errores, []));
     const datos = Array.from({ length: 55 }, (_, numero) => ({ restauradorId: id(numero),
         especialidadRestaurador: numero < 50 ? `Madera ${String(numero).padStart(2, '0')}` : `Tapicería ${numero}`,
-        anosExperienciaRestaurador: numero, descripcionBioRestaurador: 'Trabajo artesanal', disponibilidadRestaurador: 'DISPONIBLE' }));
+        anosExperienciaRestaurador: numero, descripcionBioRestaurador: 'Trabajo artesanal', ciudad: numero < 30 ? 'Mérida' : 'Cancún', disponibilidadRestaurador: 'DISPONIBLE' }));
     const state = { datos, consultas: [], selecciones: [], errorBusqueda: null, errorSeleccion: null,
         retener: null, liberar: null, retenerSeleccion: false, liberarSeleccion: null, asignada: null };
     const html = source.replace(/th:src="@\{([^}]+)\}"/g, 'src="$1"').replace(/th:href="@\{([^}]+)\}"/g, 'href="$1"');
@@ -37,6 +37,7 @@ async function abrir(t, opciones = {}) {
             if (state.errorBusqueda) return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ mensaje: state.errorBusqueda }) });
             const normalizar = texto => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
             let resultado = datos.filter(perfil => normalizar(perfil.especialidadRestaurador).includes(normalizar(q.get('especialidad') || '')));
+            if (q.get('ciudad')) resultado = resultado.filter(p => normalizar(p.ciudad) === normalizar(q.get('ciudad')));
             if (q.get('sort') === 'anosExperienciaRestaurador,desc') resultado.sort((a, b) => b.anosExperienciaRestaurador - a.anosExperienciaRestaurador);
             else if (q.get('sort') === 'anosExperienciaRestaurador,asc') resultado.sort((a, b) => a.anosExperienciaRestaurador - b.anosExperienciaRestaurador);
             const number = Number(q.get('page')), size = Number(q.get('size')), totalPages = Math.ceil(resultado.length / size);
@@ -107,6 +108,19 @@ test('limpia especialidad, orden y página', async t => {
     const q = new URLSearchParams(state.consultas.at(-1)); assert.equal(q.has('especialidad'), false);
     assert.equal(q.get('sort'), 'especialidadRestaurador,asc'); assert.equal(q.get('page'), '0');
     assert.equal(await page.locator('#restaurador-especialidad').inputValue(), '');
+});
+
+test('combina ciudad y especialidad y conserva ambas al paginar y ordenar', async t => {
+    const { page, state } = await abrir(t);
+    await page.locator('#restaurador-ciudad').fill('MERIDA'); await buscar(page, 'Madera');
+    assert.match(await page.locator('#restauradores-estado').textContent(), /30 restauradores/);
+    await page.locator('#restauradores-siguiente').click(); await esperar(page);
+    let q = new URLSearchParams(state.consultas.at(-1)); assert.equal(q.get('ciudad'), 'MERIDA'); assert.equal(q.get('especialidad'), 'Madera');
+    await page.locator('#restaurador-orden').selectOption('anosExperienciaRestaurador,desc'); await esperar(page);
+    q = new URLSearchParams(state.consultas.at(-1)); assert.equal(q.get('ciudad'), 'MERIDA'); assert.equal(q.get('page'), '0');
+    assert.match(await tarjetas(page).first().textContent(), /29 años/);
+    await page.getByRole('button', { name: 'Limpiar búsqueda', exact: true }).click(); await esperar(page);
+    assert.equal(new URLSearchParams(state.consultas.at(-1)).has('ciudad'), false);
 });
 
 test('ignora una respuesta anterior que llega después de la búsqueda nueva', async t => {

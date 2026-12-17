@@ -5,6 +5,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 
 @Controller
 public class PageController {
+    @GetMapping("/perfil-restaurador")
+    public String perfilPublicoRestaurador() { return "pages/perfil-restaurador"; }
 
     @GetMapping("/")
     public String inicio() {

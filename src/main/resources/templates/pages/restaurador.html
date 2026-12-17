@@ -109,6 +109,7 @@
 <script th:src="@{/js/modal.js}"></script>
 <script th:src="@{/js/lightbox.js}"></script>
 <script th:src="@{/js/app.js}"></script>
+<script th:src="@{/js/perfil-restaurador-editor.js}"></script>
 <script>
   const user = Auth.requireAuth('/login', 'restaurador');
   if (user) {
@@ -470,71 +471,10 @@
     finally { boton.disabled = false; }
   }
 
-  async function cargarPerfil() {
-    cargarDireccionTaller();
-    try {
-      const p = await Api.obtenerPerfilRestaurador();
-      document.getElementById('perfil-especialidad').value = p.especialidadRestaurador || '';
-      document.getElementById('perfil-experiencia').value = p.anosExperienciaRestaurador || '';
-      document.getElementById('perfil-bio').value = p.descripcionBioRestaurador || '';
-      document.getElementById('perfil-disponibilidad').value = p.disponibilidadRestaurador || 'NO_DISPONIBLE';
-      document.getElementById('stat-disponibilidad').textContent = p.disponibilidadRestaurador === 'DISPONIBLE' ? 'Disponible' : 'No disponible';
-      const aprobado = !!p.aprobadoPorAdminRestaurador;
-      document.getElementById('perfil-aprobado-badge').textContent = aprobado ? 'Verificado' : 'Pendiente de aprobación';
-      document.getElementById('perfil-aprobado-badge').className = 'badge ' + (aprobado ? 'badge-gold' : 'badge-orange');
-      document.getElementById('perfil-aprobado-texto').textContent = aprobado ? 'Aprobado' : 'Pendiente';
-      document.getElementById('stat-aprobado').textContent = aprobado ? 'Aprobado' : 'Pendiente';
-      document.getElementById('perfil-actualizado').textContent = p.actualizadoEn ? new Date(p.actualizadoEn).toLocaleString('es-MX') : '—';
-    } catch (err) {
-      if (err.status !== 404) {
-        Toast.show('Error consultando perfil: ' + err.message, 'error');
-        document.getElementById('perfil-aprobado-badge').textContent = 'Error de consulta';
-        return;
-      }
-      // 404: el restaurador autenticado aún no completó su perfil.
-      document.getElementById('perfil-aprobado-badge').textContent = 'Completa tu perfil';
-      document.getElementById('perfil-aprobado-badge').className = 'badge badge-gray';
-      document.getElementById('stat-disponibilidad').textContent = '—';
-      document.getElementById('stat-aprobado').textContent = 'Sin perfil';
-    }
-  }
-
-  async function guardarPerfilRestaurador() {
-    const especialidad = document.getElementById('perfil-especialidad').value.trim();
-    const experiencia = document.getElementById('perfil-experiencia').value;
-    const errEl = document.getElementById('perfil-error');
-    if (!especialidad || !experiencia) {
-      errEl.textContent = 'Completa especialidad y años de experiencia.';
-      errEl.classList.add('visible');
-      return;
-    }
-    try {
-      const perfil = await Api.actualizarPerfilRestaurador({
-        especialidadRestaurador: especialidad,
-        anosExperienciaRestaurador: Number(experiencia),
-        descripcionBioRestaurador: document.getElementById('perfil-bio').value,
-      });
-      errEl.classList.remove('visible');
-      Toast.show(perfil.aprobadoPorAdminRestaurador
-        ? 'Perfil guardado.'
-        : 'Perfil guardado. Queda pendiente de aprobación administrativa.', 'success');
-      await cargarPerfil();
-    } catch (err) {
-      errEl.textContent = err.message;
-      errEl.classList.add('visible');
-    }
-  }
-
-  async function cambiarDisponibilidad() {
-    const val = document.getElementById('perfil-disponibilidad').value;
-    try {
-      await Api.actualizarDisponibilidadRestaurador(val);
-      Toast.show('Disponibilidad actualizada', 'success');
-      cargarPerfil();
-    } catch (err) {
-      Toast.show(err.message, 'error');
-    }
-  }
+  const editorPerfil = EditorPerfilRestaurador.iniciar();
+  async function cargarPerfil() { cargarDireccionTaller(); return editorPerfil.cargar(); }
+  async function guardarPerfilRestaurador() { return editorPerfil.guardar(); }
+  async function cambiarDisponibilidad() { return editorPerfil.disponibilidad(); }
 
   cargarSolicitudes();
   cargarGestionAsignada();

@@ -18,6 +18,8 @@ import java.util.List;
 
 @Mapper(componentModel = "spring")
 public interface RestauradorMapper {
+    com.mjrenew.mjrenew_backend.restaurador.dto.FotografiaPortafolioResponse toPortafolio(
+            com.mjrenew.mjrenew_backend.restaurador.entity.FotografiaPortafolio foto);
 
     /*
      * ============================================================

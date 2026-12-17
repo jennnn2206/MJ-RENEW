@@ -1,5 +1,7 @@
 # RF-006: nueva aprobación después de editar el perfil
 
+Regla base del commit `84c92a9`, ampliada y cerrada en [CIERRE_PASO_1.md](CIERRE_PASO_1.md).
+
 Implementación del 17 de diciembre de 2026. Corrige la publicación inmediata de cambios en perfiles de restauradores que ya habían sido aprobados. Conserva las rutas, los DTOs y las columnas existentes.
 
 ## Regla implementada
@@ -10,7 +12,7 @@ Hasta una nueva aprobación mediante `POST /api/administrador/aprobarRestaurador
 
 Reenviar exactamente los mismos tres valores conserva la aprobación y la fecha anterior. Cambiar únicamente la disponibilidad tampoco concede ni revoca la aprobación; reenviar la misma disponibilidad conserva la fecha. Un perfil nuevo continúa pendiente y no disponible. El formulario muestra que el guardado quedó pendiente de aprobación según la respuesta del servidor.
 
-Se usan los campos del DTO existente. Este avance no completa todo RF-006: nombre de taller, ciudad estructurada y portafolio siguen requiriendo trabajo. La búsqueda por especialidad y su paginación se añadieron posteriormente en [FILTROS.md](FILTROS.md); el filtro por ciudad de RF-007 sigue pendiente.
+El avance inicial cubría los tres campos del DTO original. El cierre del paso 1 añade nombre público, ciudad, portafolio y control de versiones. Los cambios de esos campos también requieren revisión. La búsqueda por especialidad de [FILTROS.md](FILTROS.md) se amplía con ciudad; véase [CIERRE_PASO_1.md](CIERRE_PASO_1.md).
 
 ## Consistencia con Spring Boot
 
@@ -21,9 +23,10 @@ Se usan los campos del DTO existente. Este avance no completa todo RF-006: nombr
 - Se conservan Bean Validation, la identidad de la sesión, Spring Security, CSRF y MapStruct. El cliente no puede aprobarse mediante campos adicionales del cuerpo.
 - No se llama a almacenamiento, Stripe ni correo desde estas operaciones de edición y aprobación. Las notificaciones existentes de asignación mantienen su comportamiento.
 
-Los bloqueos ordenan las operaciones concurrentes; no introducen un historial de versiones ni un borrador que mantenga visible el contenido anterior. Una aprobación que se ejecuta después de una edición aprueba el contenido vigente. El endpoint de aprobación conserva su contrato sin cuerpo; no detecta si el administrador había abierto una lista antigua. El historial de revisiones y una comprobación de versión en esa solicitud quedan fuera de este avance.
+Los bloqueos ordenan las operaciones concurrentes. El cierre del paso 1 añade `@Version`, un valor de revisión en los DTOs y `If-Match` opcional en la aprobación. El panel administrativo envía esa cabecera y rechaza una lista antigua con 409. La llamada anterior sin cabecera sigue disponible para compatibilidad. No se añade un historial de borradores.
 
-No se requiere migración ni actualización masiva de datos. Los perfiles ya guardados no cambian al arrancar esta versión.
+
+El commit inicial no requería migración. El cierre posterior sí requiere la migración de perfil público documentada en [CIERRE_PASO_1.md](CIERRE_PASO_1.md).
 
 ## Archivos del cambio
 

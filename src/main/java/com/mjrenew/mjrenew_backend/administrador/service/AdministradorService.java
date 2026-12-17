@@ -37,6 +37,7 @@ public class AdministradorService {
     private final UsuarioMapper usuarioMapper;
     private final PerfilRestauradorRepository perfilRestauradorRepository;
     private final RestauradorMapper restauradorMapper;
+    private final com.mjrenew.mjrenew_backend.restaurador.validacion.ValidadorPerfilPublico validadorPerfil;
 
     public AdministradorService(DisputaAntiguedadRepository disputaRepository,
                                 FotografiaReclamoRepository fotografiaReclamoRepository,
@@ -44,7 +45,8 @@ public class AdministradorService {
                                 UsuarioRepository usuarioRepository,
                                 UsuarioMapper usuarioMapper,
                                 PerfilRestauradorRepository perfilRestauradorRepository,
-                                RestauradorMapper restauradorMapper) {
+                                RestauradorMapper restauradorMapper,
+                                com.mjrenew.mjrenew_backend.restaurador.validacion.ValidadorPerfilPublico validadorPerfil) {
         this.disputaRepository = disputaRepository;
         this.fotografiaReclamoRepository = fotografiaReclamoRepository;
         this.disputaMapper = disputaMapper;
@@ -52,19 +54,35 @@ public class AdministradorService {
         this.usuarioMapper = usuarioMapper;
         this.perfilRestauradorRepository = perfilRestauradorRepository;
         this.restauradorMapper = restauradorMapper;
+        this.validadorPerfil = validadorPerfil;
     }
 
+    @Transactional(readOnly = true)
     public Page<PerfilRestauradorPublicoResponse> obtenerRestauradoresPendientesAprobacion(Pageable pageable) {
-        return perfilRestauradorRepository.findByAprobadoPorAdminRestauradorFalse(pageable)
+        var pagina = org.springframework.data.domain.PageRequest.of(pageable.getPageNumber(), Math.min(50, pageable.getPageSize()),
+                org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "actualizadoEnRestaurador")
+                        .and(org.springframework.data.domain.Sort.by("perfilesRestauradorId")));
+        return perfilRestauradorRepository.findByAprobadoPorAdminRestauradorFalse(pagina)
                 .map(restauradorMapper::toPerfilPublico);
     }
 
     @Transactional
     public PerfilRestauradorCompletoResponse aprobarRestaurador(UUID restauradorId) {
+        return aprobarRestaurador(restauradorId, null);
+    }
+
+    @Transactional
+    public PerfilRestauradorCompletoResponse aprobarRestaurador(UUID restauradorId, Long version) {
         PerfilRestaurador perfil = perfilRestauradorRepository.bloquearPorRestauradorId(restauradorId)
                 .orElseThrow(() -> new RecursoNoEncontradoException(
                         "No existe un perfil de restaurador para el usuario " + restauradorId));
 
+        if (version != null && !version.equals(perfil.getVersion())) {
+            throw new com.mjrenew.mjrenew_backend.restaurador.service.PerfilDesactualizadoException();
+        }
+        if (!perfil.tieneDatosPublicosCompletos()) throw new SolicitudInvalidaException("El restaurador debe completar el nombre público y la ciudad");
+        validadorPerfil.validar(perfil.getNombrePublico(), perfil.getCiudad(), perfil.getEspecialidadRestaurador(),
+                perfil.getAnosExperienciaRestaurador(), perfil.getDescripcionBioRestaurador());
         if (Boolean.TRUE.equals(perfil.getAprobadoPorAdminRestaurador())) {
             throw new SolicitudInvalidaException("Este restaurador ya fue aprobado anteriormente");
         }
@@ -72,7 +90,7 @@ public class AdministradorService {
         perfil.setAprobadoPorAdminRestaurador(true);
         perfil.setActualizadoEnRestaurador(OffsetDateTime.now());
 
-        PerfilRestaurador actualizado = perfilRestauradorRepository.save(perfil);
+        PerfilRestaurador actualizado = perfilRestauradorRepository.saveAndFlush(perfil);
         return restauradorMapper.toPerfilCompleto(actualizado);
     }
 

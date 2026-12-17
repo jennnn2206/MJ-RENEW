@@ -4,6 +4,11 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.PositiveOrZero;
+import java.util.List;
+import java.util.UUID;
+import com.mjrenew.mjrenew_backend.restaurador.validacion.SinContactoDirecto;
 
 public record ActualizarPerfilRestauradorRequest(
 
@@ -12,7 +17,7 @@ public record ActualizarPerfilRestauradorRequest(
                 max = 150,
                 message = "La especialidad no puede superar los 150 caracteres"
         )
-        String especialidadRestaurador,
+        @SinContactoDirecto String especialidadRestaurador,
 
         @NotNull(message = "Los años de experiencia son obligatorios")
         @Min(
@@ -21,7 +26,16 @@ public record ActualizarPerfilRestauradorRequest(
         )
         Short anosExperienciaRestaurador,
 
-        String descripcionBioRestaurador
+        @Size(max = 2000) @SinContactoDirecto String descripcionBioRestaurador,
+        @Size(max = 100) @Pattern(regexp = "(?s).*\\S.*", message = "El nombre público no puede estar vacío")
+        @SinContactoDirecto String nombrePublico,
+        @Size(max = 100) @Pattern(regexp = "(?s).*\\S.*", message = "La ciudad no puede estar vacía")
+        @SinContactoDirecto String ciudad,
+        @Size(max = 12) List<@NotNull UUID> fotosConservadas,
+        @PositiveOrZero Long version
 
 ) {
+    public ActualizarPerfilRestauradorRequest(String especialidad, Short experiencia, String bio) {
+        this(especialidad, experiencia, bio, null, null, null, null);
+    }
 }

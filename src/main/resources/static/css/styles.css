@@ -1641,6 +1641,14 @@ img[data-lightbox]:focus-visible {
 .catalogo-paginacion { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 #modal-restauradores [hidden] { display: none; }
 #restauradores-list .request-card { overflow-wrap: anywhere; }
+.portafolio-galeria { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); gap:12px; margin:12px 0; }
+.portafolio-galeria img { width:100%; height:160px; object-fit:cover; border-radius:8px; }
+#perfil-publico, #perfil-portafolio, #section-restauradores .request-card { overflow-wrap:anywhere; }
+#section-perfil .grid-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+#section-perfil .grid-2 > * { min-width:0; }
+#perfil-fotos { display:block; width:100%; max-width:100%; }
+#section-perfil .meta-item { flex-wrap:wrap; gap:8px; }
+@media (max-width:768px) { #section-perfil .grid-2 { grid-template-columns:minmax(0,1fr); } }
 @media (max-width: 768px) {
   .panel-transportista .dashboard-layout { grid-template-rows: auto 1fr; }
   .panel-transportista .transportista-perfil { display: none; }

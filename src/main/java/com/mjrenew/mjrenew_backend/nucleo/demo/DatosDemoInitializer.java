@@ -77,6 +77,8 @@ public class DatosDemoInitializer implements ApplicationRunner {
         PerfilRestaurador perfil = perfilRepository.findByRestaurador_UsuariosId(restaurador.getUsuariosId())
                 .orElseGet(PerfilRestaurador::new);
         perfil.setRestaurador(restaurador);
+        if (perfil.getNombrePublico() == null) perfil.setNombrePublico("Taller Demo MJ Renew");
+        if (perfil.getCiudad() == null) perfil.setCiudad("Mérida");
         if (perfil.getEspecialidadRestaurador() == null || perfil.getEspecialidadRestaurador().isBlank()) {
             perfil.setEspecialidadRestaurador("Restauración de muebles antiguos");
         }

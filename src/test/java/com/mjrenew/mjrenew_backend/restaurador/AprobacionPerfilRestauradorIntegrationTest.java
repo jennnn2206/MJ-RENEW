@@ -67,6 +67,7 @@ class AprobacionPerfilRestauradorIntegrationTest {
             adminId = usuario(TipoUsuario.ADMINISTRADOR);
             var p = new PerfilRestaurador();
             p.setRestaurador(usuarios.getReferenceById(restauradorId));
+            p.setNombrePublico("Taller Prueba"); p.setCiudad("Mérida");
             p.setEspecialidadRestaurador("Restauración de madera");
             p.setAnosExperienciaRestaurador((short) 5);
             p.setDescripcionBioRestaurador("Trabajo artesanal");
@@ -388,10 +389,10 @@ class AprobacionPerfilRestauradorIntegrationTest {
     }
     private Map<String, Object> datosOriginales() {
         return Map.of("especialidadRestaurador", "Restauración de madera", "anosExperienciaRestaurador", 5,
-                "descripcionBioRestaurador", "Trabajo artesanal");
+                "descripcionBioRestaurador", "Trabajo artesanal", "nombrePublico", "Taller Prueba", "ciudad", "Mérida");
     }
     private ActualizarPerfilRestauradorRequest cambio() {
-        return new ActualizarPerfilRestauradorRequest("Tapicería", (short) 8, "Nueva descripción");
+        return new ActualizarPerfilRestauradorRequest("Tapicería", (short) 8, "Nueva descripción", "Taller Prueba", "Mérida", null, null);
     }
     private String aprobacion() { return "/api/administrador/aprobarRestaurador/" + restauradorId; }
     private PerfilRestaurador perfil() { return perfiles.findByRestaurador_UsuariosId(restauradorId).orElseThrow(); }
