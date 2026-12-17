@@ -6,6 +6,7 @@ import com.mjrenew.mjrenew_backend.catalogo.repository.CatalogoAntiguedadReposit
 import com.mjrenew.mjrenew_backend.nucleo.antiguedad.entity.Antiguedad;
 import com.mjrenew.mjrenew_backend.nucleo.antiguedad.repository.AntiguedadRepository;
 import com.mjrenew.mjrenew_backend.nucleo.enums.EstadoAntiguedad;
+import com.mjrenew.mjrenew_backend.nucleo.usuario.entity.Usuario;
 import com.mjrenew.mjrenew_backend.nucleo.exception.RecursoNoEncontradoException;
 import com.mjrenew.mjrenew_backend.nucleo.exception.SolicitudInvalidaException;
 import com.mjrenew.mjrenew_backend.nucleo.exception.TransicionEstadoInvalidaException;
@@ -30,12 +31,17 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class DecisionEnTallerServiceTest {
+    @Mock com.mjrenew.mjrenew_backend.transaccion.service.LiberacionRestauradorService liberaciones;
     @Mock AntiguedadRepository antiguedades;
     @Mock DimensionRepository dimensiones;
     @Mock FotografiaAntiguedadRepository fotografias;
     @Mock AntiguedadMapper antiguedadMapper;
     @Mock CatalogoAntiguedadRepository catalogos;
     @Mock CatalogoAntiguedadMapper catalogoMapper;
+    @Mock com.mjrenew.mjrenew_backend.transportista.repository.TrasladoAntiguedadRepository traslados;
+    @Mock com.mjrenew.mjrenew_backend.transportista.service.TrasladoAntiguedadService logistica;
+    @Mock org.springframework.context.ApplicationEventPublisher eventos;
+    @Mock com.mjrenew.mjrenew_backend.propietario.service.PrecioCatalogoService preciosCatalogo;
     @InjectMocks AntiguedadService service;
 
     private final UUID piezaId = UUID.randomUUID();
@@ -45,6 +51,9 @@ class DecisionEnTallerServiceTest {
         Antiguedad pieza = new Antiguedad();
         pieza.setAntiguedadesId(piezaId);
         pieza.setEstadoActualAntiguedad(estado);
+        var propietario = new Usuario();
+        propietario.setUsuariosId(propietarioId);
+        pieza.setPropietario(propietario);
         when(antiguedades.bloquearDelPropietario(piezaId, propietarioId))
                 .thenReturn(Optional.of(pieza));
         return pieza;
@@ -60,14 +69,10 @@ class DecisionEnTallerServiceTest {
     }
 
     @Test
-    void solicitarDevolucionImpideElegirOtraRuta() {
-        Antiguedad pieza = piezaEn(EstadoAntiguedad.DECISION_EN_TALLER);
-
-        service.solicitarDevolucionTaller(piezaId, propietarioId);
-
-        assertEquals(EstadoAntiguedad.SOLICITUD_DEVOLUCION_TALLER, pieza.getEstadoActualAntiguedad());
-        assertThrows(TransicionEstadoInvalidaException.class,
-                () -> service.confirmarRecogidaPersonal(piezaId, propietarioId));
+    void solicitudDeDevolucionExigeLaFechaYElHorario() {
+        assertThrows(SolicitudInvalidaException.class,
+                () -> service.solicitarDevolucionTaller(piezaId, propietarioId, null));
+        verifyNoInteractions(antiguedades);
     }
 
     @Test
@@ -77,6 +82,7 @@ class DecisionEnTallerServiceTest {
         service.confirmarRecogidaPersonal(piezaId, propietarioId);
 
         assertEquals(EstadoAntiguedad.DEVUELTA_DESDE_TALLER, pieza.getEstadoActualAntiguedad());
+        verify(liberaciones).registrarRecepcion(pieza);
         verifyNoInteractions(catalogos);
     }
 
@@ -86,6 +92,7 @@ class DecisionEnTallerServiceTest {
 
         service.conservarRestauracion(piezaId, propietarioId);
 
+        verify(liberaciones).registrarRecepcion(pieza);
         assertEquals(EstadoAntiguedad.RESTAURACION_COMPLETADA, pieza.getEstadoActualAntiguedad());
     }
 
@@ -98,6 +105,7 @@ class DecisionEnTallerServiceTest {
                 new PublicarEnCatalogoRequest(BigDecimal.valueOf(38000), "  Taller Centro 123  "));
 
         assertEquals(EstadoAntiguedad.EN_CATALOGO, pieza.getEstadoActualAntiguedad());
+        verifyNoInteractions(liberaciones);
         verify(catalogos).save(argThat(c -> c.getAntiguedad() == pieza
                 && Boolean.TRUE.equals(c.getActivaCatalogo())
                 && c.getPrecioMxnCatalogo().compareTo(BigDecimal.valueOf(38000)) == 0
@@ -105,8 +113,8 @@ class DecisionEnTallerServiceTest {
     }
 
     @Test
-    void conservaPublicacionTrasEntregaEnDomicilio() {
-        Antiguedad pieza = piezaEn(EstadoAntiguedad.ENTREGADO_AL_PROPIETARIO);
+    void conservaPublicacionTrasConfirmarRecepcion() {
+        Antiguedad pieza = piezaEn(EstadoAntiguedad.RESTAURACION_COMPLETADA);
         when(catalogos.save(any(CatalogoAntiguedad.class))).thenAnswer(inv -> inv.getArgument(0));
 
         service.publicarEnCatalogo(piezaId, propietarioId,
@@ -124,6 +132,15 @@ class DecisionEnTallerServiceTest {
                         new PublicarEnCatalogoRequest(BigDecimal.TEN, " ")));
         assertEquals(EstadoAntiguedad.DECISION_EN_TALLER, pieza.getEstadoActualAntiguedad());
         verify(catalogos, never()).save(any());
+    }
+
+    @Test
+    void entregaDelTransportistaNoAutorizaPublicarNiLiberar() {
+        piezaEn(EstadoAntiguedad.ENTREGADO_AL_PROPIETARIO);
+        assertThrows(TransicionEstadoInvalidaException.class,
+                () -> service.publicarEnCatalogo(piezaId, propietarioId,
+                        new PublicarEnCatalogoRequest(BigDecimal.TEN, null)));
+        verifyNoInteractions(liberaciones, catalogos);
     }
 
     @Test

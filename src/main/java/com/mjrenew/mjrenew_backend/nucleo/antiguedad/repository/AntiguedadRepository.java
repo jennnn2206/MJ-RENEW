@@ -15,6 +15,7 @@ import java.util.UUID;
 
 public interface AntiguedadRepository
         extends JpaRepository<Antiguedad, UUID> {
+    Optional<Antiguedad> findByPropietario_UsuariosIdAndSolicitudCapturaId(UUID propietarioId, UUID solicitudCapturaId);
 
     Optional<Antiguedad> findByPropietario_UsuariosIdAndProcedenciaMueble(
             UUID propietarioId, String procedenciaMueble);
@@ -43,6 +44,14 @@ public interface AntiguedadRepository
             UUID restauradorId, java.util.Collection<EstadoAntiguedad> estados, Pageable pageable);
 
     Page<Antiguedad> findByRestaurador_UsuariosId(UUID restauradorId, Pageable pageable);
+
+    long countByRestaurador_UsuariosIdAndEstadoActualAntiguedadIn(
+            UUID restauradorId, java.util.Collection<EstadoAntiguedad> estados);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Antiguedad a where a.antiguedadesId = :antiguedadId and a.restaurador.usuariosId = :restauradorId")
+    Optional<Antiguedad> bloquearDelRestaurador(@Param("antiguedadId") UUID antiguedadId,
+                                               @Param("restauradorId") UUID restauradorId);
 
     Optional<Antiguedad> findByAntiguedadesIdAndRestaurador_UsuariosId(
             UUID antiguedadId,

@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -13,14 +14,14 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
+import com.mjrenew.mjrenew_backend.nucleo.usuario.repository.UsuarioRepository;
 
 /**
- * Las 10 rutas de PageController (vistas Thymeleaf del mockup) y los recursos
- * estáticos quedan explícitamente públicos para no romper el frontend existente,
- * que todavía no consume esta API. Solo /api/** requiere autenticación (salvo
- * registro/login, que son el punto de entrada). La protección real de los
- * paneles de transportista/administrador ocurre en sus llamadas a /api/**
- * (@PreAuthorize) y en el guard de rol del lado del cliente (Auth.requireAuth).
+ * Las vistas y recursos estáticos son públicos. La API exige autenticación,
+ * salvo las rutas de entrada y el catálogo público. Los endpoints de cada rol
+ * aplican además @PreAuthorize. Las escrituras desde el navegador usan un token
+ * CSRF de la sesión; el webhook de Stripe se valida con su propia firma.
  */
 @Configuration
 @EnableWebSecurity
@@ -28,16 +29,19 @@ import org.springframework.security.web.context.SecurityContextRepository;
 public class SecurityConfig {
 
     private static final String[] RUTAS_PUBLICAS_VISTAS = {
-            "/", "/login", "/registro", "/catalogo", "/pieza",
+            "/", "/login", "/registro", "/verificar-correo", "/catalogo", "/pieza",
+            "/recuperar-contrasena", "/restablecer-contrasena",
             "/comprador", "/propietario", "/restaurador",
-            "/transportista", "/administrador",
+            "/transportista", "/administrador", "/perfil-restaurador",
             "/css/**", "/js/**"
     };
 
     private static final String[] RUTAS_PUBLICAS_API = {
-            "/api/auth/registrarUsuario", "/api/auth/iniciarSesion",
+            "/api/auth/csrf", "/api/auth/registrarUsuario", "/api/auth/iniciarSesion",
+            "/api/auth/verificarCorreo", "/api/auth/reenviarVerificacionCorreo",
+            "/api/auth/solicitarRecuperacionContrasena", "/api/auth/restablecerContrasena",
             "/api/catalogo/explorarCatalogo", "/api/catalogo/obtenerDetallePiezaCatalogo/**",
-            "/webhook/stripe"
+            "/api/restaurador/obtenerPerfilPublico/**", "/webhook/stripe"
     };
 
     @Bean
@@ -62,19 +66,27 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository securityContextRepository) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository securityContextRepository,
+                                                   UsuarioRepository usuarios) throws Exception {
         http
                 .csrf(csrf ->
                         csrf.ignoringRequestMatchers(
-                                "/api/**",
                                 "/webhook/stripe"
                         )
                 )
                 .securityContext(context -> context.securityContextRepository(securityContextRepository))
+                .addFilterAfter(new SesionCredencialesFilter(usuarios), SecurityContextHolderFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(RUTAS_PUBLICAS_VISTAS).permitAll()
                         .requestMatchers(RUTAS_PUBLICAS_API).permitAll()
-                        .requestMatchers("/api/**").authenticated()
+                        // También rechaza sesiones creadas antes de habilitar RF-002.
+                        .requestMatchers("/api/**").access((authentication, request) -> {
+                            var actual = authentication.get();
+                            return new AuthorizationDecision(actual != null && actual.isAuthenticated()
+                                    && actual.getPrincipal() instanceof UsuarioPrincipal principal
+                                    && Boolean.TRUE.equals(principal.getUsuario().getActivoUsuario())
+                                    && Boolean.TRUE.equals(principal.getUsuario().getCorreoVerificadoUsuario()));
+                        })
                         .anyRequest().permitAll()
                 )
                 .formLogin(form -> form.disable())

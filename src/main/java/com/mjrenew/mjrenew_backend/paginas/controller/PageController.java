@@ -5,6 +5,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 
 @Controller
 public class PageController {
+    @GetMapping("/perfil-restaurador")
+    public String perfilPublicoRestaurador() { return "pages/perfil-restaurador"; }
 
     @GetMapping("/")
     public String inicio() {
@@ -20,6 +22,17 @@ public class PageController {
     public String registro() {
         return "pages/registro";
     }
+
+    @GetMapping("/verificar-correo")
+    public String verificarCorreo() {
+        return "pages/verificar-correo";
+    }
+
+    @GetMapping("/recuperar-contrasena")
+    public String recuperarContrasena() { return "pages/recuperar-contrasena"; }
+
+    @GetMapping("/restablecer-contrasena")
+    public String restablecerContrasena() { return "pages/restablecer-contrasena"; }
 
     @GetMapping("/catalogo")
     public String catalogo() {

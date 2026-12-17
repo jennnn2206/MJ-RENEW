@@ -2,6 +2,7 @@ package com.mjrenew.mjrenew_backend.transaccion.service;
 
 import com.mjrenew.mjrenew_backend.catalogo.entity.CatalogoAntiguedad;
 import com.mjrenew.mjrenew_backend.catalogo.repository.CatalogoAntiguedadRepository;
+import com.mjrenew.mjrenew_backend.catalogo.service.VigenciaCatalogoService;
 import com.mjrenew.mjrenew_backend.nucleo.antiguedad.entity.Antiguedad;
 import com.mjrenew.mjrenew_backend.nucleo.antiguedad.repository.AntiguedadRepository;
 import com.mjrenew.mjrenew_backend.nucleo.enums.EstadoAntiguedad;
@@ -9,6 +10,8 @@ import com.mjrenew.mjrenew_backend.nucleo.enums.EstadoTransaccion;
 import com.mjrenew.mjrenew_backend.nucleo.enums.TipoTransaccion;
 import com.mjrenew.mjrenew_backend.nucleo.exception.SolicitudInvalidaException;
 import com.mjrenew.mjrenew_backend.nucleo.exception.TransicionEstadoInvalidaException;
+import com.mjrenew.mjrenew_backend.nucleo.notificacion.NotificacionRestauracionEmitida;
+import com.mjrenew.mjrenew_backend.nucleo.notificacion.TipoNotificacion;
 import com.mjrenew.mjrenew_backend.transaccion.dto.StripeCheckoutEstado;
 import com.mjrenew.mjrenew_backend.transaccion.entity.TransaccionBancaria;
 import com.mjrenew.mjrenew_backend.transaccion.repository.TransaccionBancariaRepository;
@@ -16,6 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
@@ -33,17 +37,23 @@ public class StripePagoEstadoService {
     private final AntiguedadRepository antiguedades;
     private final CatalogoAntiguedadRepository catalogos;
     private final LiberacionPropietarioService liberacionPropietarioService;
+    private final ApplicationEventPublisher eventos;
+    private final VigenciaCatalogoService vigencia;
     private final boolean entornoProduccion;
 
     public StripePagoEstadoService(TransaccionBancariaRepository transacciones,
                                    AntiguedadRepository antiguedades,
                                    CatalogoAntiguedadRepository catalogos,
                                    LiberacionPropietarioService liberacionPropietarioService,
+                                   ApplicationEventPublisher eventos,
+                                   VigenciaCatalogoService vigencia,
                                    @Value("${stripe.secret-key}") String stripeSecretKey) {
         this.transacciones = transacciones;
         this.antiguedades = antiguedades;
         this.catalogos = catalogos;
         this.liberacionPropietarioService = liberacionPropietarioService;
+        this.eventos = eventos;
+        this.vigencia = vigencia;
         this.entornoProduccion = stripeSecretKey.startsWith("sk_live_");
     }
 
@@ -74,6 +84,9 @@ public class StripePagoEstadoService {
 
         if (transaccion.getTipoTransaccion() == TipoTransaccion.PAGO_RESTAURACION) {
             exigirEstado(antiguedad, EstadoAntiguedad.PRESUPUESTO_PRESENTADO);
+            if (antiguedad.getRestaurador() == null) {
+                throw new SolicitudInvalidaException("La antigüedad pagada no tiene restaurador asignado");
+            }
             antiguedad.setEstadoActualAntiguedad(EstadoAntiguedad.PAGO_EN_ESCROW);
         } else if (transaccion.getTipoTransaccion() == TipoTransaccion.PAGO_VENTA) {
             exigirEstado(antiguedad, EstadoAntiguedad.LINK_PAGO_ENVIADO);
@@ -90,10 +103,21 @@ public class StripePagoEstadoService {
         transaccion.setEstadoTransaccion(EstadoTransaccion.EXITOSA);
         transaccion.setProcesadaEnTransaccion(OffsetDateTime.now());
 
+        // RF-027: los dos avisos se confirman o revierten junto con el pago.
+        if (transaccion.getTipoTransaccion() == TipoTransaccion.PAGO_RESTAURACION) {
+            eventos.publishEvent(new NotificacionRestauracionEmitida(TipoNotificacion.PAGO_RESTAURACION_CONFIRMADO_PROPIETARIO,
+                    antiguedad.getAntiguedadesId(), transaccion.getTransaccionId(), antiguedad.getPropietario().getUsuariosId()));
+            eventos.publishEvent(new NotificacionRestauracionEmitida(TipoNotificacion.PAGO_RESTAURACION_CONFIRMADO_RESTAURADOR,
+                    antiguedad.getAntiguedadesId(), transaccion.getTransaccionId(), antiguedad.getRestaurador().getUsuariosId()));
+        }
+
         // RF-023: el pago confirmado del catálogo prepara la liberación al propietario.
         // No se reutiliza para LIBERACION_RESTAURADOR (RF-019).
         if (transaccion.getTipoTransaccion() == TipoTransaccion.PAGO_VENTA) {
             liberacionPropietarioService.registrarPendiente(transaccion);
+            // RF-027: avisar al vendedor dentro de la misma transacción del pago y su liberación pendiente.
+            eventos.publishEvent(new NotificacionRestauracionEmitida(TipoNotificacion.PAGO_COMPRADOR_CONFIRMADO,
+                    antiguedad.getAntiguedadesId(), transaccion.getTransaccionId(), antiguedad.getPropietario().getUsuariosId()));
         }
 
         log.info("Pago Stripe confirmado para transaccionId={}", transaccion.getTransaccionId());
@@ -120,7 +144,7 @@ public class StripePagoEstadoService {
             // Un evento antiguo no puede liberar una reserva que ya pertenece a otra sesión.
             if (Objects.equals(sesion.sesionId(), catalogo.getIdLinkStripeCatalogo())) {
                 antiguedad.setEstadoActualAntiguedad(EstadoAntiguedad.EN_CATALOGO);
-                catalogo.setActivaCatalogo(true);
+                catalogo.setActivaCatalogo(vigencia.estaVigente(catalogo));
                 catalogo.setComprador(null);
                 catalogo.setIdLinkStripeCatalogo(null);
                 catalogo.setUrlLinkPagoCatalogo(null);

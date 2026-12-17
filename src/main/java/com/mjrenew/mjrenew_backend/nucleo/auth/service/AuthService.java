@@ -6,6 +6,8 @@ import com.mjrenew.mjrenew_backend.nucleo.usuario.dto.UsuarioResponse;
 import com.mjrenew.mjrenew_backend.nucleo.usuario.entity.Usuario;
 import com.mjrenew.mjrenew_backend.nucleo.exception.CorreoYaRegistradoException;
 import com.mjrenew.mjrenew_backend.nucleo.exception.CredencialesInvalidasException;
+import com.mjrenew.mjrenew_backend.nucleo.exception.SolicitudInvalidaException;
+import com.mjrenew.mjrenew_backend.nucleo.enums.TipoUsuario;
 import com.mjrenew.mjrenew_backend.nucleo.usuario.mapper.UsuarioMapper;
 import com.mjrenew.mjrenew_backend.nucleo.usuario.repository.UsuarioRepository;
 import com.mjrenew.mjrenew_backend.nucleo.security.UsuarioPrincipal;
@@ -32,21 +34,30 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
+    private final VerificacionCorreoService verificacionCorreoService;
 
     public AuthService(UsuarioRepository usuarioRepository,
                        UsuarioMapper usuarioMapper,
                        PasswordEncoder passwordEncoder,
                        AuthenticationManager authenticationManager,
-                       SecurityContextRepository securityContextRepository) {
+                       SecurityContextRepository securityContextRepository,
+                       VerificacionCorreoService verificacionCorreoService) {
         this.usuarioRepository = usuarioRepository;
         this.usuarioMapper = usuarioMapper;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
+        this.verificacionCorreoService = verificacionCorreoService;
     }
 
     @Transactional
     public UsuarioResponse registrar(UsuarioRegistroRequest request) {
+        if (request.tipoUsuario() != TipoUsuario.PROPIETARIO
+                && request.tipoUsuario() != TipoUsuario.RESTAURADOR
+                && request.tipoUsuario() != TipoUsuario.COMPRADOR) {
+            throw new SolicitudInvalidaException("El tipo de usuario no está disponible para registro público");
+        }
+
         if (usuarioRepository.existsByCorreoElectronicoUsuario(request.correoElectronico())) {
             throw new CorreoYaRegistradoException("Ya existe una cuenta registrada con ese correo");
         }
@@ -58,6 +69,7 @@ public class AuthService {
         usuario.setRegistradoEnUsuario(OffsetDateTime.now());
 
         Usuario guardado = usuarioRepository.save(usuario);
+        verificacionCorreoService.emitirParaRegistro(guardado);
         return usuarioMapper.toResponse(guardado);
     }
 

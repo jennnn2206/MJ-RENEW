@@ -2,6 +2,7 @@ package com.mjrenew.mjrenew_backend.restaurador.dto;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
+import java.util.List;
 
 /**
  * Versión completa del perfil, para el propio restaurador (obtenerPerfilRestaurador)
@@ -17,6 +18,10 @@ public record PerfilRestauradorCompletoResponse(
         String descripcionBioRestaurador,
         String disponibilidadRestaurador,
         Boolean aprobadoPorAdminRestaurador,
-        OffsetDateTime actualizadoEn
+        OffsetDateTime actualizadoEn,
+        String nombrePublico,
+        String ciudad,
+        List<FotografiaPortafolioResponse> portafolio,
+        Long version
 ) {
 }

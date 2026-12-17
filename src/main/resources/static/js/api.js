@@ -9,10 +9,12 @@ const Api = {
         // Content-Type (multipart/form-data; boundary=...); fijarlo a mano
         // rompe el parseo del multipart en el servidor.
         const headers = options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' };
+        const csrfHeaders = options.method && !['GET', 'HEAD', 'OPTIONS'].includes(options.method.toUpperCase())
+            ? await Auth.csrfHeaders() : {};
         const res = await fetch(url, {
-            credentials: 'include',
-            headers,
             ...options,
+            credentials: 'same-origin',
+            headers: { ...headers, ...options.headers, ...csrfHeaders },
         });
 
         let body = null;
@@ -59,8 +61,12 @@ const Api = {
         (fotos || []).forEach(archivo => form.append('fotos', archivo));
         return this.postForm('/api/propietario/registrarAntiguedad', form);
     },
-    buscarRestauradores(page = 0, size = 50) {
-        return this.get(`/api/propietario/buscarRestauradores?page=${page}&size=${size}`);
+    buscarRestauradores(page = 0, size = 50, filtros = {}) {
+        const params = new URLSearchParams({ page: String(page), size: String(size) });
+        if (filtros.especialidad?.trim()) params.set('especialidad', filtros.especialidad.trim());
+        if (filtros.ciudad?.trim()) params.set('ciudad', filtros.ciudad.trim());
+        if (filtros.sort) params.set('sort', filtros.sort);
+        return this.get(`/api/propietario/buscarRestauradores?${params}`);
     },
     seleccionarRestaurador(antiguedadId, restauradorId) {
         return this.post(`/api/propietario/seleccionarRestaurador/${antiguedadId}`, { restauradorId });
@@ -77,8 +83,11 @@ const Api = {
     obtenerAvances(antiguedadId, page = 0, size = 20) {
         return this.get(`/api/propietario/obtenerAvancesRestauracion/${antiguedadId}?page=${page}&size=${size}`);
     },
-    publicarEnCatalogo(antiguedadId, precioMxnCatalogo) {
-        return this.post(`/api/propietario/publicarEnCatalogo/${antiguedadId}`, { precioMxnCatalogo });
+    publicarEnCatalogo(antiguedadId, precioMxnCatalogo, direccionRecogidaTaller = null) {
+        return this.post(`/api/propietario/publicarEnCatalogo/${antiguedadId}`, { precioMxnCatalogo, direccionRecogidaTaller });
+    },
+    actualizarPrecioCatalogo(antiguedadId, precioMxnCatalogo) {
+        return this.post(`/api/propietario/actualizarPrecioCatalogo/${encodeURIComponent(antiguedadId)}`, { precioMxnCatalogo });
     },
 
     // ── RESTAURADOR ────────────────────────────────────────────
@@ -111,28 +120,44 @@ const Api = {
         if (foto) form.append('foto', foto);
         return this.postForm(`/api/restaurador/publicarAvanceRestauracion/${antiguedadId}`, form);
     },
-    marcarRestauracionLista(antiguedadId) {
-        return this.post(`/api/restaurador/marcarRestauracionLista/${antiguedadId}`);
+    marcarRestauracionLista(antiguedadId, fotos) {
+        const form = new FormData();
+        Array.from(fotos || []).forEach(foto => form.append('fotos', foto));
+        return this.postForm(`/api/restaurador/marcarRestauracionLista/${antiguedadId}`, form);
     },
     obtenerPerfilRestaurador() {
         return this.get('/api/restaurador/obtenerPerfilRestaurador');
     },
-    actualizarPerfilRestaurador(data) {
+    actualizarPerfilRestaurador(data, fotos = []) {
+        if (fotos.length) {
+            const form = new FormData();
+            form.append('datos', new Blob([JSON.stringify(data)], { type: 'application/json' }));
+            Array.from(fotos).forEach(foto => form.append('fotos', foto));
+            return this.postForm('/api/restaurador/actualizarPerfilRestaurador', form);
+        }
         return this.post('/api/restaurador/actualizarPerfilRestaurador', data);
     },
+    perfilPublicoRestaurador(id) { return this.get(`/api/restaurador/obtenerPerfilPublico/${encodeURIComponent(id)}`); },
     actualizarDisponibilidadRestaurador(disponibilidadRestaurador) {
         return this.post('/api/restaurador/actualizarDisponibilidadRestaurador', { disponibilidadRestaurador });
     },
 
     // ── CATÁLOGO (público) ─────────────────────────────────────
-    explorarCatalogo(page = 0, size = 50) {
-        return this.get(`/api/catalogo/explorarCatalogo?page=${page}&size=${size}`);
+    explorarCatalogo(page = 0, size = 50, filtros = {}) {
+        const params = new URLSearchParams({ page, size });
+        for (const tipo of filtros.tipos || []) params.append('tipos', tipo);
+        for (const campo of ['material', 'estilo', 'precioMin', 'precioMax', 'busqueda']) {
+            if (filtros[campo] !== undefined && filtros[campo] !== null && filtros[campo] !== '') params.set(campo, filtros[campo]);
+        }
+        if (filtros.orden === 'precio-asc') params.append('sort', 'precioMxnCatalogo,asc');
+        else if (filtros.orden === 'precio-desc') params.append('sort', 'precioMxnCatalogo,desc');
+        return this.get(`/api/catalogo/explorarCatalogo?${params}`);
     },
     detallePiezaCatalogo(catalogoId) {
-        return this.get(`/api/catalogo/obtenerDetallePiezaCatalogo/${catalogoId}`);
+        return this.get(`/api/catalogo/obtenerDetallePiezaCatalogo/${encodeURIComponent(catalogoId)}`);
     },
     iniciarCompraPiezaCatalogo(catalogoId) {
-        return this.post(`/api/catalogo/iniciarCompraPiezaCatalogo/${catalogoId}`);
+        return this.post(`/api/catalogo/iniciarCompraPiezaCatalogo/${encodeURIComponent(catalogoId)}`);
     },
 
     // ── COMPRADOR: historial real y acuse de recepción ───────
@@ -151,7 +176,7 @@ const Api = {
         return this.post('/api/transportista/crearTraslado', body);
     },
     obtenerMisTraslados(page = 0, size = 50) {
-        return this.get(`/api/transportista/obtenerMisTraslados?page=${page}&size=${size}`);
+        return this.get(`/api/transportista/obtenerMisTraslados?page=${page}&size=${size}&sort=agendadoEnTraslado,desc&sort=trasladosAntiguedadId,desc`);
     },
     obtenerDetalleTraslado(trasladoId) {
         return this.get(`/api/transportista/obtenerDetalleTraslado/${trasladoId}`);
@@ -173,6 +198,14 @@ const Api = {
         (fotos || []).forEach(archivo => form.append('fotos', archivo));
         return this.postForm(`/api/transportista/confirmarEntregaPropietario/${trasladoId}`, form);
     },
+    confirmarSalidaEntregaComprador(trasladoId) {
+        return this.post(`/api/transportista/confirmarSalidaEntregaComprador/${encodeURIComponent(trasladoId)}`);
+    },
+    confirmarEntregaComprador(trasladoId, fotos) {
+        const form = new FormData();
+        (fotos || []).forEach(archivo => form.append('fotos', archivo));
+        return this.postForm(`/api/transportista/confirmarEntregaComprador/${encodeURIComponent(trasladoId)}`, form);
+    },
     // foto: un único File de evidencia (opcional).
     registrarIntentoFallido(trasladoId, motivoFallo, foto) {
         const form = new FormData();
@@ -185,8 +218,31 @@ const Api = {
     obtenerRestauradoresPendientes(page = 0, size = 50) {
         return this.get(`/api/administrador/obtenerRestauradoresPendientesAprobacion?page=${page}&size=${size}`);
     },
-    aprobarRestaurador(restauradorId) {
+    aprobarRestaurador(restauradorId, version) {
+        if (version != null) return this._req(`/api/administrador/aprobarRestaurador/${encodeURIComponent(restauradorId)}`,
+            { method: 'POST', headers: { 'If-Match': `"${version}"` } });
         return this.post(`/api/administrador/aprobarRestaurador/${restauradorId}`);
+    },
+    solicitarEntregaPropietario(antiguedadId, horario) {
+        return this.post(`/api/propietario/solicitarDevolucionTaller/${antiguedadId}`, horario);
+    },
+    confirmarEntregaRecoleccion(trasladoId) {
+        return this.post(`/api/propietario/confirmarEntregaRecoleccion/${trasladoId}`);
+    },
+    obtenerRecolecciones(page = 0) {
+        return this.get(`/api/administrador/obtenerRecolecciones?page=${page}&size=20`);
+    },
+    obtenerMiDomicilio() {
+        return this.get('/api/usuario/obtenerMiDomicilio');
+    },
+    actualizarMiDomicilio(direccionTextoUsuario) {
+        return this.post('/api/usuario/actualizarMiDomicilio', { direccionTextoUsuario });
+    },
+    obtenerEntregasPropietarioPendientes(page = 0) {
+        return this.get(`/api/administrador/obtenerEntregasPropietarioPendientesAsignacion?page=${page}&size=20`);
+    },
+    asignarEntregaPropietario(trasladoId, transportistaId) {
+        return this.post(`/api/administrador/asignarTransportistaEntregaPropietario/${trasladoId}`, { transportistaId });
     },
     obtenerDisputasAbiertas(page = 0, size = 50) {
         return this.get(`/api/administrador/obtenerDisputasAbiertas?page=${page}&size=${size}`);

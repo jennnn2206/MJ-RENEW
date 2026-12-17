@@ -16,6 +16,7 @@ import com.mjrenew.mjrenew_backend.nucleo.exception.TransicionEstadoInvalidaExce
 import com.mjrenew.mjrenew_backend.nucleo.usuario.entity.Usuario;
 import com.mjrenew.mjrenew_backend.nucleo.usuario.repository.UsuarioRepository;
 import com.mjrenew.mjrenew_backend.propietario.entity.FotografiaAntiguedad;
+import com.mjrenew.mjrenew_backend.propietario.dto.RecoleccionPropietarioResponse;
 import com.mjrenew.mjrenew_backend.propietario.repository.FotografiaAntiguedadRepository;
 import com.mjrenew.mjrenew_backend.transportista.dto.ConfirmarLlegadaRequest;
 import com.mjrenew.mjrenew_backend.transportista.dto.ConfirmarSalidaRequest;
@@ -35,7 +36,6 @@ import org.springframework.web.multipart.MultipartFile;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -57,6 +57,7 @@ public class TrasladoAntiguedadService {
     private final UsuarioRepository usuarioRepository;
     private final TrasladoMapper trasladoMapper;
     private final AlmacenamientoService almacenamientoService;
+    private final ValidadorVentanaEntrega ventanas;
 
     public TrasladoAntiguedadService(TrasladoAntiguedadRepository trasladoRepository,
                                      AntiguedadRepository antiguedadRepository,
@@ -64,7 +65,8 @@ public class TrasladoAntiguedadService {
                                      FotografiaAntiguedadRepository fotografiaRepository,
                                      UsuarioRepository usuarioRepository,
                                      TrasladoMapper trasladoMapper,
-                                     AlmacenamientoService almacenamientoService) {
+                                     AlmacenamientoService almacenamientoService,
+                                     ValidadorVentanaEntrega ventanas) {
         this.trasladoRepository = trasladoRepository;
         this.antiguedadRepository = antiguedadRepository;
         this.catalogoRepository = catalogoRepository;
@@ -72,6 +74,7 @@ public class TrasladoAntiguedadService {
         this.usuarioRepository = usuarioRepository;
         this.trasladoMapper = trasladoMapper;
         this.almacenamientoService = almacenamientoService;
+        this.ventanas = ventanas;
     }
 
     /*
@@ -95,9 +98,14 @@ public class TrasladoAntiguedadService {
     @Transactional
     public TrasladoAntiguedadDetalleResponse crearTraslado(CrearTrasladoRequest request) {
 
-        Antiguedad antiguedad = antiguedadRepository.findById(request.antiguedadId())
+        Antiguedad antiguedad = antiguedadRepository.bloquearParaConfirmarPago(request.antiguedadId())
                 .orElseThrow(() -> new RecursoNoEncontradoException(
                         "No existe una antigüedad con id " + request.antiguedadId()));
+
+        if (request.tipoTraslado() == TipoTraslado.ENTREGA_PROPIETARIO) {
+            throw new SolicitudInvalidaException(
+                    "Asigna un transportista a la solicitud y al horario registrados por el propietario");
+        }
 
         Usuario transportista = usuarioRepository.findById(request.transportistaId())
                 .orElseThrow(() -> new RecursoNoEncontradoException(
@@ -118,8 +126,12 @@ public class TrasladoAntiguedadService {
                     "Ya existe un traslado de tipo " + request.tipoTraslado() + " pendiente o completado para esta antigüedad");
         }
 
-        short numeroIntento = (short) (trasladoRepository.countByAntiguedad_AntiguedadesIdAndTipoTraslado(
-                request.antiguedadId(), request.tipoTraslado()) + 1);
+        long intentosPrevios = trasladoRepository.countByAntiguedad_AntiguedadesIdAndTipoTraslado(
+                request.antiguedadId(), request.tipoTraslado());
+        if (request.tipoTraslado() == TipoTraslado.RECOLECCION && intentosPrevios >= 3) {
+            throw new TransicionEstadoInvalidaException("Se alcanzaron los tres intentos de recolección");
+        }
+        short numeroIntento = (short) (intentosPrevios + 1);
 
         EstadoAntiguedad estadoDestino = validarOrigenYObtenerDestino(antiguedad, request.tipoTraslado());
 
@@ -135,7 +147,8 @@ public class TrasladoAntiguedadService {
         traslado.setCostoEstimadoMxnTraslado(request.costoEstimadoMxnTraslado());
         traslado.setNumeroIntentoTraslado(numeroIntento);
         traslado.setResultadoTraslado(ResultadoTraslado.PENDIENTE);
-        traslado.setAgendadoEnTraslado(OffsetDateTime.now());
+        // PostgreSQL persiste microsegundos; evitar que redondee la agenda por encima de una ejecución inmediata.
+        traslado.setAgendadoEnTraslado(OffsetDateTime.now().truncatedTo(ChronoUnit.MICROS));
 
         TrasladoAntiguedad guardado = trasladoRepository.save(traslado);
 
@@ -167,7 +180,7 @@ public class TrasladoAntiguedadService {
 
         Antiguedad antiguedad = catalogo.getAntiguedad();
         validarVentaPagada(antiguedad);
-        validarVentanaEntrega(fechaAcordada, horaInicio, horaFin);
+        ventanas.validar(fechaAcordada, horaInicio, horaFin);
 
         if (trasladoRepository.existsByAntiguedad_AntiguedadesIdAndTipoTrasladoAndResultadoTrasladoIn(
                 antiguedad.getAntiguedadesId(), TipoTraslado.ENTREGA_COMPRADOR,
@@ -208,25 +221,100 @@ public class TrasladoAntiguedadService {
         traslado.setHoraFinAcordadaTraslado(horaFin);
         traslado.setNumeroIntentoTraslado((short) (intentosPrevios + 1));
         traslado.setResultadoTraslado(ResultadoTraslado.PENDIENTE);
-        traslado.setAgendadoEnTraslado(OffsetDateTime.now(ZoneOffset.UTC));
+        traslado.setAgendadoEnTraslado(OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS));
 
         return trasladoMapper.toDetalle(trasladoRepository.save(traslado));
     }
 
-    private void validarVentanaEntrega(LocalDate fechaAcordada, LocalTime horaInicio, LocalTime horaFin) {
-        if (fechaAcordada == null || horaInicio == null || horaFin == null) {
-            throw new SolicitudInvalidaException("La fecha y la ventana de entrega son obligatorias");
+    @Transactional
+    public void solicitarEntregaPropietario(UUID antiguedadId, UUID propietarioId,
+            LocalDate fecha, LocalTime inicio, LocalTime fin) {
+        Antiguedad antiguedad = antiguedadRepository.bloquearDelPropietario(antiguedadId, propietarioId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("La antigüedad no pertenece al propietario autenticado"));
+        EstadoAntiguedad estado = antiguedad.getEstadoActualAntiguedad();
+        if (estado != EstadoAntiguedad.DECISION_EN_TALLER && estado != EstadoAntiguedad.SOLICITUD_DEVOLUCION_TALLER) {
+            throw new TransicionEstadoInvalidaException("La antigüedad debe estar esperando la decisión o una nueva entrega");
         }
-        if (!horaInicio.isBefore(horaFin)) {
-            throw new SolicitudInvalidaException("La hora de fin debe ser posterior a la hora de inicio");
+        ventanas.validar(fecha, inicio, fin);
+        Usuario restaurador = antiguedad.getRestaurador();
+        String origen = restaurador == null ? null : restaurador.getDireccionTextoUsuario();
+        String destino = antiguedad.getPropietario().getDireccionTextoUsuario();
+        if (origen == null || origen.isBlank()) {
+            throw new SolicitudInvalidaException("El restaurador debe registrar la dirección de recogida del taller");
         }
-        ZoneId zonaLocal = ZoneId.of("America/Merida");
-        LocalDate hoy = LocalDate.now(zonaLocal);
-        LocalTime horaActual = LocalTime.now(zonaLocal);
-        if (fechaAcordada.isBefore(hoy)
-                || (fechaAcordada.isEqual(hoy) && !horaInicio.isAfter(horaActual))) {
-            throw new SolicitudInvalidaException("Selecciona una fecha y hora de entrega futuras");
+        if (destino == null || destino.isBlank()) {
+            throw new SolicitudInvalidaException("Registra tu domicilio antes de solicitar la entrega");
         }
+
+        TrasladoAntiguedad solicitud = trasladoRepository
+                .findFirstByAntiguedad_AntiguedadesIdAndTipoTrasladoOrderByAgendadoEnTrasladoDesc(
+                        antiguedadId, TipoTraslado.ENTREGA_PROPIETARIO).orElse(null);
+        if (solicitud != null && solicitud.getResultadoTraslado() == ResultadoTraslado.PENDIENTE) {
+            if (solicitud.getTransportista() != null) {
+                throw new TransicionEstadoInvalidaException("La entrega ya tiene un transportista asignado");
+            }
+        } else {
+            if (trasladoRepository.existsByAntiguedad_AntiguedadesIdAndTipoTrasladoAndResultadoTrasladoIn(
+                    antiguedadId, TipoTraslado.ENTREGA_PROPIETARIO,
+                    List.of(ResultadoTraslado.PENDIENTE, ResultadoTraslado.EXITOSO))) {
+                throw new TransicionEstadoInvalidaException("Ya existe una entrega pendiente o completada");
+            }
+            long intentos = trasladoRepository.countByAntiguedad_AntiguedadesIdAndTipoTraslado(
+                    antiguedadId, TipoTraslado.ENTREGA_PROPIETARIO);
+            if (intentos >= 3) {
+                throw new TransicionEstadoInvalidaException("Se alcanzaron los tres intentos de entrega al propietario");
+            }
+            solicitud = new TrasladoAntiguedad();
+            solicitud.setAntiguedad(antiguedad);
+            solicitud.setTipoTraslado(TipoTraslado.ENTREGA_PROPIETARIO);
+            solicitud.setNumeroIntentoTraslado((short) (intentos + 1));
+            solicitud.setResultadoTraslado(ResultadoTraslado.PENDIENTE);
+            solicitud.setAgendadoEnTraslado(OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS));
+        }
+        // Las direcciones se obtienen del servidor y se conservan como fotografía de la solicitud.
+        solicitud.setDireccionOrigenTraslado(origen.trim());
+        solicitud.setDireccionDestinoTraslado(destino.trim());
+        solicitud.setFechaAcordadaTraslado(fecha);
+        solicitud.setHoraInicioAcordadaTraslado(inicio);
+        solicitud.setHoraFinAcordadaTraslado(fin);
+        trasladoRepository.save(solicitud);
+        antiguedad.setEstadoActualAntiguedad(EstadoAntiguedad.SOLICITUD_DEVOLUCION_TALLER);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<TrasladoAntiguedadDetalleResponse> obtenerEntregasPropietarioPendientesAsignacion(Pageable pageable) {
+        return trasladoRepository.findByTipoTrasladoAndTransportistaIsNullAndResultadoTraslado(
+                TipoTraslado.ENTREGA_PROPIETARIO, ResultadoTraslado.PENDIENTE, pageable).map(trasladoMapper::toDetalle);
+    }
+
+    @Transactional
+    public TrasladoAntiguedadDetalleResponse asignarTransportistaEntregaPropietario(UUID trasladoId, UUID transportistaId) {
+        UUID antiguedadId = trasladoRepository.buscarAntiguedadId(trasladoId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("La solicitud de entrega no existe"));
+        // Mismo orden de bloqueos que al solicitar o modificar el horario.
+        Antiguedad antiguedad = antiguedadRepository.bloquearParaConfirmarPago(antiguedadId).orElseThrow();
+        TrasladoAntiguedad solicitud = trasladoRepository.buscarParaAsignacion(trasladoId).orElseThrow();
+        validarTipo(solicitud, TipoTraslado.ENTREGA_PROPIETARIO);
+        if (solicitud.getResultadoTraslado() != ResultadoTraslado.PENDIENTE) {
+            throw new TransicionEstadoInvalidaException("La solicitud de entrega ya está cerrada");
+        }
+        if (solicitud.getTransportista() != null) {
+            if (solicitud.getTransportista().getUsuariosId().equals(transportistaId)) {
+                return trasladoMapper.toDetalle(solicitud);
+            }
+            throw new TransicionEstadoInvalidaException("La solicitud ya tiene un transportista asignado");
+        }
+        validarEstadoOrigen(antiguedad, EstadoAntiguedad.SOLICITUD_DEVOLUCION_TALLER);
+        ventanas.validar(solicitud.getFechaAcordadaTraslado(), solicitud.getHoraInicioAcordadaTraslado(),
+                solicitud.getHoraFinAcordadaTraslado());
+        Usuario transportista = usuarioRepository.findById(transportistaId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("El transportista no existe"));
+        if (transportista.getTipoUsuario() != TipoUsuario.TRANSPORTISTA || !Boolean.TRUE.equals(transportista.getActivoUsuario())) {
+            throw new SolicitudInvalidaException("Selecciona un transportista activo");
+        }
+        solicitud.setTransportista(transportista);
+        antiguedad.setEstadoActualAntiguedad(EstadoAntiguedad.HORARIO_ENTREGA_AGENDADO);
+        return trasladoMapper.toDetalle(solicitud);
     }
 
     /** Solicitudes que aún no tienen transportista asignado; solo para administración. */
@@ -302,35 +390,121 @@ public class TrasladoAntiguedadService {
         return trasladoMapper.toDetalle(buscarAsignadoOFallar(trasladoId, transportistaId));
     }
 
+    @Transactional(readOnly = true)
+    public RecoleccionPropietarioResponse obtenerRecoleccionPropietario(UUID antiguedadId) {
+        return trasladoRepository.findFirstByAntiguedad_AntiguedadesIdAndTipoTrasladoOrderByAgendadoEnTrasladoDesc(
+                antiguedadId, TipoTraslado.RECOLECCION).map(this::construirAcuseRecoleccion).orElse(null);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<TrasladoAntiguedadDetalleResponse> obtenerRecolecciones(Pageable pageable) {
+        return trasladoRepository.findByTipoTraslado(TipoTraslado.RECOLECCION, pageable).map(trasladoMapper::toDetalle);
+    }
+
     @Transactional
-    public TrasladoAntiguedadResumenResponse confirmarSalidaRecoleccion(UUID trasladoId, UUID transportistaId, List<MultipartFile> fotos) {
+    public RecoleccionPropietarioResponse confirmarEntregaRecoleccion(UUID trasladoId, UUID propietarioId) {
+        UUID antiguedadId = trasladoRepository.buscarAntiguedadId(trasladoId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("La recolección no existe"));
+        Antiguedad antiguedad = antiguedadRepository.bloquearDelPropietario(antiguedadId, propietarioId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("La recolección no pertenece al propietario autenticado"));
+        TrasladoAntiguedad traslado = trasladoRepository.buscarParaAsignacion(trasladoId).orElseThrow();
+        validarTipo(traslado, TipoTraslado.RECOLECCION);
+        // Un reenvío posterior a la llegada devuelve el acuse original.
+        if (traslado.getRecoleccionConfirmadaEn() != null) return construirAcuseRecoleccion(traslado);
+        validarPendiente(traslado);
+        validarEstadoOrigen(antiguedad, EstadoAntiguedad.EN_RECOLECCION);
+        validarEvidenciaRecoleccion(traslado);
+        traslado.confirmarEntregaRecoleccion(antiguedad.getPropietario(), OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS));
+        return construirAcuseRecoleccion(traslado);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean requiereEvidenciaRecoleccion(UUID trasladoId, UUID transportistaId) {
         TrasladoAntiguedad traslado = buscarAsignadoOFallar(trasladoId, transportistaId);
         validarTipo(traslado, TipoTraslado.RECOLECCION);
-        validarEstadoOrigen(traslado.getAntiguedad(), EstadoAntiguedad.HORARIO_RECOLECCION_AGENDADO);
+        validarPendiente(traslado);
+        EstadoAntiguedad estado = traslado.getAntiguedad().getEstadoActualAntiguedad();
+        if (estado != EstadoAntiguedad.EN_RECOLECCION && estado != EstadoAntiguedad.HORARIO_RECOLECCION_AGENDADO) {
+            throw new TransicionEstadoInvalidaException("La antigüedad no está disponible para registrar su recolección");
+        }
+        return traslado.getSalidaConfirmadaEnTraslado() == null
+                || fotografiaRepository.countByTraslado_TrasladosAntiguedadIdAndTipoFotografia(
+                        trasladoId, TipoFotografia.TRASLADO_SALIDA) < FOTOS_MINIMAS;
+    }
 
-        guardarFotos(traslado, fotos, TipoFotografia.TRASLADO_SALIDA);
-        traslado.setSalidaConfirmadaEnTraslado(OffsetDateTime.now());
-        traslado.getAntiguedad().setEstadoActualAntiguedad(EstadoAntiguedad.EN_RECOLECCION);
-
+    @Transactional
+    public TrasladoAntiguedadResumenResponse registrarSalidaRecoleccion(UUID trasladoId, UUID transportistaId, List<String> urls) {
+        TrasladoAntiguedad traslado = bloquearAsignadoOFallar(trasladoId, transportistaId);
+        validarTipo(traslado, TipoTraslado.RECOLECCION);
+        validarPendiente(traslado);
+        Antiguedad antiguedad = traslado.getAntiguedad();
+        boolean enRecoleccion = antiguedad.getEstadoActualAntiguedad() == EstadoAntiguedad.EN_RECOLECCION;
+        if (enRecoleccion && traslado.getSalidaConfirmadaEnTraslado() != null
+                && fotografiaRepository.countByTraslado_TrasladosAntiguedadIdAndTipoFotografia(
+                        trasladoId, TipoFotografia.TRASLADO_SALIDA) >= FOTOS_MINIMAS) {
+            return trasladoMapper.toResumen(traslado);
+        }
+        // Permite completar evidencias vinculadas de un traslado antiguo aún en curso.
+        if (!enRecoleccion) validarEstadoOrigen(antiguedad, EstadoAntiguedad.HORARIO_RECOLECCION_AGENDADO);
+        if (urls == null || urls.size() < FOTOS_MINIMAS) {
+            throw new SolicitudInvalidaException("Se requieren al menos cuatro fotografías del traslado");
+        }
+        OffsetDateTime subidaEn = OffsetDateTime.now();
+        for (String url : urls) {
+            FotografiaAntiguedad foto = new FotografiaAntiguedad();
+            foto.setAntiguedad(antiguedad);
+            foto.setTraslado(traslado);
+            foto.setTipoFotografia(TipoFotografia.TRASLADO_SALIDA);
+            foto.setUrlAlmacenFotografia(url);
+            foto.setSubidaEnFotografia(subidaEn);
+            fotografiaRepository.save(foto);
+        }
+        if (traslado.getSalidaConfirmadaEnTraslado() == null) {
+            traslado.setSalidaConfirmadaEnTraslado(OffsetDateTime.now());
+        }
+        antiguedad.setEstadoActualAntiguedad(EstadoAntiguedad.EN_RECOLECCION);
         return guardarYResponder(traslado);
     }
 
     @Transactional
     public TrasladoAntiguedadResumenResponse confirmarLlegadaTaller(UUID trasladoId, UUID transportistaId, ConfirmarLlegadaRequest request) {
-        TrasladoAntiguedad traslado = buscarAsignadoOFallar(trasladoId, transportistaId);
+        TrasladoAntiguedad traslado = bloquearAsignadoOFallar(trasladoId, transportistaId);
         validarTipo(traslado, TipoTraslado.RECOLECCION);
+        // Conserva también las llegadas históricas completadas antes de exigir el acuse.
+        if (traslado.getResultadoTraslado() == ResultadoTraslado.EXITOSO) return trasladoMapper.toResumen(traslado);
+        validarPendiente(traslado);
         validarEstadoOrigen(traslado.getAntiguedad(), EstadoAntiguedad.EN_RECOLECCION);
-
+        if (traslado.getRecoleccionConfirmadaEn() == null || traslado.getRecoleccionConfirmadaPor() == null
+                || !traslado.getAntiguedad().getPropietario().getUsuariosId()
+                        .equals(traslado.getRecoleccionConfirmadaPor().getUsuariosId())) {
+            throw new TransicionEstadoInvalidaException("El propietario debe confirmar que entregó la antigüedad al transportista");
+        }
+        validarEvidenciaRecoleccion(traslado);
         traslado.setResultadoTraslado(ResultadoTraslado.EXITOSO);
         traslado.setEjecutadoEnTraslado(OffsetDateTime.now());
         traslado.getAntiguedad().setEstadoActualAntiguedad(EstadoAntiguedad.RECIBIDO_EN_TALLER);
-
         return guardarYResponder(traslado);
+    }
+
+    private void validarEvidenciaRecoleccion(TrasladoAntiguedad traslado) {
+        if (traslado.getSalidaConfirmadaEnTraslado() == null
+                || fotografiaRepository.countByTraslado_TrasladosAntiguedadIdAndTipoFotografia(
+                        traslado.getTrasladosAntiguedadId(), TipoFotografia.TRASLADO_SALIDA) < FOTOS_MINIMAS) {
+            throw new SolicitudInvalidaException("La recolección requiere cuatro fotografías vinculadas a este traslado y la salida registrada");
+        }
+    }
+
+    private RecoleccionPropietarioResponse construirAcuseRecoleccion(TrasladoAntiguedad traslado) {
+        List<String> fotos = fotografiaRepository
+                .findByTraslado_TrasladosAntiguedadIdAndTipoFotografiaOrderBySubidaEnFotografiaAsc(
+                        traslado.getTrasladosAntiguedadId(), TipoFotografia.TRASLADO_SALIDA)
+                .stream().map(FotografiaAntiguedad::getUrlAlmacenFotografia).toList();
+        return trasladoMapper.toRecoleccionPropietario(traslado, fotos);
     }
 
     @Transactional
     public TrasladoAntiguedadResumenResponse confirmarSalidaEntregaPropietario(UUID trasladoId, UUID transportistaId, ConfirmarSalidaRequest request) {
-        TrasladoAntiguedad traslado = buscarAsignadoOFallar(trasladoId, transportistaId);
+        TrasladoAntiguedad traslado = bloquearAsignadoOFallar(trasladoId, transportistaId);
         validarTipo(traslado, TipoTraslado.ENTREGA_PROPIETARIO);
         validarEstadoOrigen(traslado.getAntiguedad(), EstadoAntiguedad.HORARIO_ENTREGA_AGENDADO);
 
@@ -342,7 +516,7 @@ public class TrasladoAntiguedadService {
 
     @Transactional
     public TrasladoAntiguedadResumenResponse confirmarEntregaPropietario(UUID trasladoId, UUID transportistaId, List<MultipartFile> fotos) {
-        TrasladoAntiguedad traslado = buscarAsignadoOFallar(trasladoId, transportistaId);
+        TrasladoAntiguedad traslado = bloquearAsignadoOFallar(trasladoId, transportistaId);
         validarTipo(traslado, TipoTraslado.ENTREGA_PROPIETARIO);
         validarEstadoOrigen(traslado.getAntiguedad(), EstadoAntiguedad.EN_DEVOLUCION_PROPIETARIO);
 
@@ -360,7 +534,7 @@ public class TrasladoAntiguedadService {
      */
     @Transactional
     public TrasladoAntiguedadResumenResponse confirmarSalidaEntregaComprador(UUID trasladoId, UUID transportistaId) {
-        TrasladoAntiguedad traslado = buscarAsignadoOFallar(trasladoId, transportistaId);
+        TrasladoAntiguedad traslado = bloquearAsignadoOFallar(trasladoId, transportistaId);
         validarTipo(traslado, TipoTraslado.ENTREGA_COMPRADOR);
         validarVentaPagada(traslado.getAntiguedad());
         validarPendiente(traslado);
@@ -374,7 +548,7 @@ public class TrasladoAntiguedadService {
     @Transactional
     public TrasladoAntiguedadResumenResponse confirmarEntregaComprador(UUID trasladoId, UUID transportistaId,
                                                                        List<MultipartFile> fotos) {
-        TrasladoAntiguedad traslado = buscarAsignadoOFallar(trasladoId, transportistaId);
+        TrasladoAntiguedad traslado = bloquearAsignadoOFallar(trasladoId, transportistaId);
         validarTipo(traslado, TipoTraslado.ENTREGA_COMPRADOR);
         validarVentaPagada(traslado.getAntiguedad());
         validarPendiente(traslado);
@@ -423,7 +597,7 @@ public class TrasladoAntiguedadService {
     public TrasladoAntiguedadResumenResponse registrarIntentoFallido(UUID trasladoId, UUID transportistaId,
                                                                      RegistrarIntentoFallidoRequest request,
                                                                      MultipartFile foto) {
-        TrasladoAntiguedad traslado = buscarAsignadoOFallar(trasladoId, transportistaId);
+        TrasladoAntiguedad traslado = bloquearAsignadoOFallar(trasladoId, transportistaId);
 
         if (traslado.getResultadoTraslado() != ResultadoTraslado.PENDIENTE) {
             throw new TransicionEstadoInvalidaException(
@@ -433,11 +607,13 @@ public class TrasladoAntiguedadService {
         EstadoAntiguedad estadoDestino = switch (traslado.getTipoTraslado()) {
             case RECOLECCION -> {
                 validarEstadoOrigen(traslado.getAntiguedad(), EstadoAntiguedad.HORARIO_RECOLECCION_AGENDADO);
-                yield EstadoAntiguedad.PAGO_EN_ESCROW;
+                yield traslado.getNumeroIntentoTraslado() != null && traslado.getNumeroIntentoTraslado() >= 3
+                        ? EstadoAntiguedad.CANCELADA_RECOLECCION : EstadoAntiguedad.PAGO_EN_ESCROW;
             }
             case ENTREGA_PROPIETARIO -> {
                 validarEstadoOrigen(traslado.getAntiguedad(), EstadoAntiguedad.EN_DEVOLUCION_PROPIETARIO);
-                yield EstadoAntiguedad.SOLICITUD_DEVOLUCION_TALLER;
+                yield traslado.getNumeroIntentoTraslado() != null && traslado.getNumeroIntentoTraslado() >= 3
+                        ? EstadoAntiguedad.CANCELADA_ENTREGA : EstadoAntiguedad.SOLICITUD_DEVOLUCION_TALLER;
             }
             case ENTREGA_COMPRADOR -> {
                 validarVentaPagada(traslado.getAntiguedad());
@@ -510,6 +686,18 @@ public class TrasladoAntiguedadService {
         antiguedadRepository.save(traslado.getAntiguedad());
         TrasladoAntiguedad actualizado = trasladoRepository.save(traslado);
         return trasladoMapper.toResumen(actualizado);
+    }
+
+    private TrasladoAntiguedad bloquearAsignadoOFallar(UUID trasladoId, UUID transportistaId) {
+        UUID antiguedadId = trasladoRepository.buscarAntiguedadId(trasladoId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("El traslado no existe"));
+        antiguedadRepository.bloquearParaConfirmarPago(antiguedadId).orElseThrow();
+        TrasladoAntiguedad traslado = trasladoRepository.buscarParaAsignacion(trasladoId).orElseThrow();
+        if (traslado.getTransportista() == null
+                || !traslado.getTransportista().getUsuariosId().equals(transportistaId)) {
+            throw new RecursoNoEncontradoException("El traslado no pertenece al transportista autenticado");
+        }
+        return traslado;
     }
 
     private TrasladoAntiguedad buscarAsignadoOFallar(UUID trasladoId, UUID transportistaId) {

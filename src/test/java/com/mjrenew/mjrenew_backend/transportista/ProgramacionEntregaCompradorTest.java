@@ -47,6 +47,7 @@ class ProgramacionEntregaCompradorTest {
     @Mock UsuarioRepository usuarios;
     @Mock TrasladoMapper mapper;
     @Mock AlmacenamientoService almacenamiento;
+    @org.mockito.Spy com.mjrenew.mjrenew_backend.transportista.service.ValidadorVentanaEntrega ventanas = new com.mjrenew.mjrenew_backend.transportista.service.ValidadorVentanaEntrega();
     @InjectMocks TrasladoAntiguedadService servicio;
 
     private final UUID catalogoId = UUID.randomUUID();
@@ -88,7 +89,8 @@ class ProgramacionEntregaCompradorTest {
                 t.getDireccionOrigenTraslado(), t.getDireccionDestinoTraslado(),
                 t.getFechaAcordadaTraslado(), t.getHoraInicioAcordadaTraslado(), t.getHoraFinAcordadaTraslado(),
                 t.getNumeroIntentoTraslado(), t.getResultadoTraslado(), t.getCostoEstimadoMxnTraslado(),
-                t.getSalidaConfirmadaEnTraslado(), t.getEjecutadoEnTraslado(), t.getMotivoFalloTraslado());
+                t.getSalidaConfirmadaEnTraslado(), t.getEjecutadoEnTraslado(), t.getMotivoFalloTraslado(),
+                t.getRecoleccionConfirmadaEn());
     }
 
     private ProgramarEntregaCompraRequest ventanaFutura() {

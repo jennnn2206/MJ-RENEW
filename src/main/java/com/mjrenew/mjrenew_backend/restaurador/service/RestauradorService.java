@@ -10,6 +10,7 @@ import com.mjrenew.mjrenew_backend.nucleo.exception.RecursoNoEncontradoException
 import com.mjrenew.mjrenew_backend.nucleo.exception.SolicitudInvalidaException;
 import com.mjrenew.mjrenew_backend.nucleo.exception.TransicionEstadoInvalidaException;
 import com.mjrenew.mjrenew_backend.nucleo.usuario.entity.Usuario;
+import com.mjrenew.mjrenew_backend.nucleo.usuario.repository.UsuarioRepository;
 import com.mjrenew.mjrenew_backend.propietario.dto.AntiguedadDetalleResponse;
 import com.mjrenew.mjrenew_backend.propietario.dto.DimensionResponse;
 import com.mjrenew.mjrenew_backend.propietario.entity.FotografiaAntiguedad;
@@ -25,12 +26,16 @@ import com.mjrenew.mjrenew_backend.restaurador.dto.PerfilRestauradorCompletoResp
 import com.mjrenew.mjrenew_backend.restaurador.dto.PerfilRestauradorPublicoResponse;
 import com.mjrenew.mjrenew_backend.restaurador.dto.PublicarAvanceRequest;
 import com.mjrenew.mjrenew_backend.restaurador.dto.RechazarEvaluacionRequest;
+import com.mjrenew.mjrenew_backend.restaurador.dto.RestauradorFiltrosRequest;
 import com.mjrenew.mjrenew_backend.restaurador.entity.AvanceRestauracion;
 import com.mjrenew.mjrenew_backend.restaurador.mapper.RestauradorMapper;
 import com.mjrenew.mjrenew_backend.restaurador.repository.AvanceRestauracionRepository;
 import com.mjrenew.mjrenew_backend.restaurador.repository.PerfilRestauradorRepository;
+import com.mjrenew.mjrenew_backend.restaurador.repository.PerfilRestauradorSpecifications;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -43,10 +48,22 @@ import com.mjrenew.mjrenew_backend.restaurador.repository.CotizacionRepository;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import com.mjrenew.mjrenew_backend.restaurador.entity.FotografiaPortafolio;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
+import com.mjrenew.mjrenew_backend.nucleo.notificacion.TipoNotificacion;
+import com.mjrenew.mjrenew_backend.nucleo.notificacion.NotificacionRestauracionEmitida;
 
 @Service
 public class RestauradorService {
+
+    private static final int MAX_RESTAURACIONES_SIMULTANEAS = 2;
+    private static final List<EstadoAntiguedad> ESTADOS_RESTAURACION_ACTIVA = List.of(
+            EstadoAntiguedad.EN_RESTAURACION, EstadoAntiguedad.AVANCE_PUBLICADO);
 
     private final AntiguedadRepository antiguedadRepository;
     private final FotografiaAntiguedadRepository fotografiaAntiguedadRepository;
@@ -57,6 +74,9 @@ public class RestauradorService {
     private final CotizacionRepository cotizacionRepository;
     private final AvanceRestauracionRepository avanceRestauracionRepository;
     private final AlmacenamientoService almacenamientoService;
+    private final UsuarioRepository usuarioRepository;
+    private final ApplicationEventPublisher eventos;
+    private final com.mjrenew.mjrenew_backend.restaurador.validacion.ValidadorPerfilPublico validadorPerfil;
 
 
     public RestauradorService(
@@ -68,7 +88,10 @@ public class RestauradorService {
             AntiguedadMapper antiguedadMapper,
             CotizacionRepository cotizacionRepository,
             AvanceRestauracionRepository avanceRestauracionRepository,
-            AlmacenamientoService almacenamientoService
+            AlmacenamientoService almacenamientoService,
+            UsuarioRepository usuarioRepository,
+            ApplicationEventPublisher eventos,
+            com.mjrenew.mjrenew_backend.restaurador.validacion.ValidadorPerfilPublico validadorPerfil
     ) {
         this.antiguedadRepository = antiguedadRepository;
         this.fotografiaAntiguedadRepository = fotografiaAntiguedadRepository;
@@ -79,6 +102,9 @@ public class RestauradorService {
         this.cotizacionRepository = cotizacionRepository;
         this.avanceRestauracionRepository = avanceRestauracionRepository;
         this.almacenamientoService = almacenamientoService;
+        this.usuarioRepository = usuarioRepository;
+        this.eventos = eventos;
+        this.validadorPerfil = validadorPerfil;
     }
 
 
@@ -128,14 +154,20 @@ public class RestauradorService {
 
     @Transactional(readOnly = true)
     public Page<PerfilRestauradorPublicoResponse> buscarRestauradores(
+            RestauradorFiltrosRequest filtros,
             Pageable pageable
     ) {
-
-        return perfilRestauradorRepository
-                .findByDisponibilidadRestauradorAndAprobadoPorAdminRestauradorTrueAndRestaurador_ActivoUsuarioTrue(
-                        DisponibilidadRestaurador.DISPONIBLE,
-                        pageable
-                )
+        var permitidos = Set.of("especialidadRestaurador", "anosExperienciaRestaurador", "perfilesRestauradorId");
+        for (var criterio : pageable.getSort()) {
+            if (!permitidos.contains(criterio.getProperty())) {
+                throw new SolicitudInvalidaException("El criterio de orden de restauradores no es válido");
+            }
+        }
+        Sort orden = pageable.getSort().isSorted() ? pageable.getSort() : Sort.by("especialidadRestaurador");
+        if (orden.getOrderFor("perfilesRestauradorId") == null) orden = orden.and(Sort.by("perfilesRestauradorId"));
+        var pagina = PageRequest.of(pageable.isPaged() ? pageable.getPageNumber() : 0,
+                pageable.isPaged() ? Math.min(pageable.getPageSize(), 50) : 50, orden);
+        return perfilRestauradorRepository.findAll(PerfilRestauradorSpecifications.disponibles(filtros), pagina)
                 .map(restauradorMapper::toPerfilPublico);
     }
 
@@ -256,7 +288,7 @@ public class RestauradorService {
     ) {
 
         Antiguedad antiguedad =
-                buscarAsignadaOFallar(
+                bloquearAsignadaOFallar(
                         antiguedadId,
                         restauradorId
                 );
@@ -332,6 +364,9 @@ public class RestauradorService {
                 EstadoAntiguedad.PRESUPUESTO_PRESENTADO
         );
 
+        publicarNotificacion(TipoNotificacion.PRESUPUESTO_PRESENTADO,
+                antiguedad, cotizacionGuardada.getCotizacionesId());
+
 
         return restauradorMapper
                 .toCotizacionResumen(
@@ -355,8 +390,13 @@ public class RestauradorService {
             UUID restauradorId
     ) {
 
+        // RF-016: todos los inicios del mismo restaurador comparten este bloqueo.
+        // Se adquiere antes de contar, incluso cuando se inician antigüedades distintas.
+        usuarioRepository.bloquearPorId(restauradorId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("El restaurador no existe"));
+
         Antiguedad antiguedad =
-                buscarAsignadaOFallar(
+                bloquearAsignadaOFallar(
                         antiguedadId,
                         restauradorId
                 );
@@ -365,6 +405,13 @@ public class RestauradorService {
                 antiguedad,
                 EstadoAntiguedad.RECIBIDO_EN_TALLER
         );
+
+        long activas = antiguedadRepository.countByRestaurador_UsuariosIdAndEstadoActualAntiguedadIn(
+                restauradorId, ESTADOS_RESTAURACION_ACTIVA);
+        if (activas >= MAX_RESTAURACIONES_SIMULTANEAS) {
+            throw new TransicionEstadoInvalidaException(
+                    "Ya tienes 2 restauraciones en curso. Termina una antes de iniciar otra");
+        }
 
         antiguedad.setRestauracionInicioAntiguedad(
                 OffsetDateTime.now()
@@ -397,7 +444,7 @@ public class RestauradorService {
     ) {
 
         Antiguedad antiguedad =
-                buscarAsignadaOFallar(
+                bloquearAsignadaOFallar(
                         antiguedadId,
                         restauradorId
                 );
@@ -435,6 +482,9 @@ public class RestauradorService {
                 EstadoAntiguedad.AVANCE_PUBLICADO
         );
 
+        publicarNotificacion(TipoNotificacion.AVANCE_PUBLICADO,
+                antiguedad, avanceGuardado.getAvancesRestauracionId());
+
         return restauradorMapper.toAvanceResumen(
                 avanceGuardado,
                 List.of(url)
@@ -457,24 +507,59 @@ public class RestauradorService {
             UUID antiguedadId,
             UUID restauradorId
     ) {
+        return guardarCierreRestauracion(antiguedadId, restauradorId, List.of());
+    }
+
+    @Transactional
+    public AntiguedadDetalleResponse guardarCierreRestauracion(
+            UUID antiguedadId, UUID restauradorId, List<String> fotosSubidas) {
 
         Antiguedad antiguedad =
-                buscarAsignadaOFallar(
+                bloquearAsignadaOFallar(
                         antiguedadId,
                         restauradorId
                 );
 
-        validarEstadoEnRestauracion(antiguedad);
+        List<FotografiaAntiguedad> existentes = fotografiaAntiguedadRepository
+                .findByAntiguedad_AntiguedadesIdAndTipoFotografiaOrderBySubidaEnFotografiaAsc(
+                        antiguedadId, TipoFotografia.ESTADO_FINAL);
+        boolean yaLista = antiguedad.getEstadoActualAntiguedad() == EstadoAntiguedad.RESTAURACION_LISTA;
+        if (yaLista && existentes.size() >= 4) {
+            return construirDetalle(antiguedad);
+        }
+        if (!yaLista) validarEstadoEnRestauracion(antiguedad);
+        if (existentes.size() + fotosSubidas.size() < 4) {
+            throw new SolicitudInvalidaException("Se requieren al menos 4 fotografías del estado final");
+        }
+        OffsetDateTime ahora = OffsetDateTime.now();
+        List<FotografiaAntiguedad> nuevas = fotosSubidas.stream().map(url -> {
+            FotografiaAntiguedad foto = new FotografiaAntiguedad();
+            foto.setAntiguedad(antiguedad);
+            foto.setTipoFotografia(TipoFotografia.ESTADO_FINAL);
+            foto.setUrlAlmacenFotografia(url);
+            foto.setSubidaEnFotografia(ahora);
+            return foto;
+        }).toList();
+        fotografiaAntiguedadRepository.saveAll(nuevas);
 
-        antiguedad.setRestauracionFinAntiguedad(
-                OffsetDateTime.now()
-        );
+        if (antiguedad.getRestauracionFinAntiguedad() == null) {
+            antiguedad.setRestauracionFinAntiguedad(ahora);
+        }
 
         antiguedad.setEstadoActualAntiguedad(
                 EstadoAntiguedad.RESTAURACION_LISTA
         );
 
+        publicarNotificacion(TipoNotificacion.RESTAURACION_TERMINADA,
+                antiguedad, antiguedadId);
+
         return construirDetalle(antiguedad);
+    }
+
+    private void publicarNotificacion(TipoNotificacion tipo,
+                                      Antiguedad antiguedad, UUID referenciaId) {
+        eventos.publishEvent(new NotificacionRestauracionEmitida(
+                tipo, antiguedad.getAntiguedadesId(), referenciaId, antiguedad.getPropietario().getUsuariosId()));
     }
 
 
@@ -517,29 +602,63 @@ public class RestauradorService {
             Usuario restaurador,
             ActualizarPerfilRestauradorRequest request
     ) {
+        return guardarPerfilConPortafolio(restaurador, request, List.of());
+    }
+
+    @Transactional
+    public PerfilRestauradorCompletoResponse guardarPerfilConPortafolio(Usuario restaurador,
+            ActualizarPerfilRestauradorRequest request, List<String> nuevasUrls) {
 
         PerfilRestaurador perfil =
                 perfilRestauradorRepository
-                        .findByRestaurador_UsuariosId(
+                        .bloquearPorRestauradorId(
                                 restaurador.getUsuariosId()
                         )
                         .orElseGet(() -> {
-
-                            PerfilRestaurador nuevo =
-                                    new PerfilRestaurador();
-
-                            nuevo.setRestaurador(restaurador);
-
-                            nuevo.setAprobadoPorAdminRestaurador(
-                                    false
-                            );
-
-                            nuevo.setDisponibilidadRestaurador(
-                                    DisponibilidadRestaurador.NO_DISPONIBLE
-                            );
-
-                            return nuevo;
+                            // Solo el alta necesita bloquear al usuario: todavía no existe un perfil.
+                            Usuario usuarioActual = usuarioRepository.bloquearPorId(restaurador.getUsuariosId())
+                                    .orElseThrow(() -> new RecursoNoEncontradoException("No existe el restaurador autenticado"));
+                            // Otro primer guardado pudo terminar mientras esperábamos ese bloqueo.
+                            return perfilRestauradorRepository.bloquearPorRestauradorId(restaurador.getUsuariosId())
+                                    .orElseGet(() -> nuevoPerfilPendiente(usuarioActual));
                         });
+
+
+        if (request.version() != null && !request.version().equals(perfil.getVersion())) throw new PerfilDesactualizadoException();
+        String nombre = request.nombrePublico() == null ? perfil.getNombrePublico() : request.nombrePublico().strip();
+        String ciudad = request.ciudad() == null ? perfil.getCiudad() : request.ciudad().strip();
+        validadorPerfil.validar(nombre, ciudad, request.especialidadRestaurador(), request.anosExperienciaRestaurador(), request.descripcionBioRestaurador());
+        var anteriores = new ArrayList<>(perfil.getPortafolio());
+        var porId = new LinkedHashMap<UUID, FotografiaPortafolio>();
+        for (var foto : anteriores) porId.put(foto.getFotografiaId(), foto);
+        var conservadas = request.fotosConservadas() == null ? new ArrayList<>(porId.keySet()) : request.fotosConservadas();
+        if (conservadas.size() != Set.copyOf(conservadas).size() || !porId.keySet().containsAll(conservadas)) {
+            throw new SolicitudInvalidaException("Las fotografías deben ser únicas y pertenecer a tu portafolio");
+        }
+        if (conservadas.size() + nuevasUrls.size() > 12) throw new SolicitudInvalidaException("El portafolio admite hasta 12 fotografías");
+        boolean cambioGaleria = !new ArrayList<>(porId.keySet()).equals(conservadas) || !nuevasUrls.isEmpty();
+        boolean cambioPublico = cambioGaleria || !Objects.equals(nombre, perfil.getNombrePublico())
+                || !Objects.equals(ciudad, perfil.getCiudad())
+                || !Objects.equals(perfil.getEspecialidadRestaurador(), request.especialidadRestaurador())
+                || !Objects.equals(perfil.getAnosExperienciaRestaurador(), request.anosExperienciaRestaurador())
+                || !Objects.equals(perfil.getDescripcionBioRestaurador(), request.descripcionBioRestaurador());
+        if (!cambioPublico) {
+            return restauradorMapper.toPerfilCompleto(perfil);
+        }
+
+        // RF-006: una aprobación anterior no autoriza publicar contenido nuevo.
+        perfil.setAprobadoPorAdminRestaurador(false);
+        perfil.setNombrePublico(nombre);
+        perfil.setCiudad(ciudad);
+        if (cambioGaleria) {
+            perfil.getPortafolio().clear();
+            for (UUID id : conservadas) perfil.getPortafolio().add(porId.get(id));
+            for (String url : nuevasUrls) {
+                var foto = new FotografiaPortafolio(); foto.setPerfil(perfil); foto.setUrl(url);
+                perfil.getPortafolio().add(foto);
+            }
+            for (int i = 0; i < perfil.getPortafolio().size(); i++) perfil.getPortafolio().get(i).setOrden(i);
+        }
 
         perfil.setEspecialidadRestaurador(
                 request.especialidadRestaurador()
@@ -558,9 +677,26 @@ public class RestauradorService {
         );
 
         PerfilRestaurador guardado =
-                perfilRestauradorRepository.save(perfil);
+                perfilRestauradorRepository.saveAndFlush(perfil);
 
         return restauradorMapper.toPerfilCompleto(guardado);
+    }
+
+    private PerfilRestaurador nuevoPerfilPendiente(Usuario restaurador) {
+        PerfilRestaurador nuevo = new PerfilRestaurador();
+        nuevo.setRestaurador(restaurador);
+        nuevo.setAprobadoPorAdminRestaurador(false);
+        nuevo.setDisponibilidadRestaurador(DisponibilidadRestaurador.NO_DISPONIBLE);
+        return nuevo;
+    }
+
+    @Transactional(readOnly = true)
+    public PerfilRestauradorPublicoResponse obtenerPerfilPublico(UUID restauradorId) {
+        var perfil = perfilRestauradorRepository.findByRestaurador_UsuariosId(restauradorId)
+                .filter(p -> Boolean.TRUE.equals(p.getAprobadoPorAdminRestaurador())
+                        && Boolean.TRUE.equals(p.getRestaurador().getActivoUsuario()) && p.tieneDatosPublicosCompletos())
+                .orElseThrow(() -> new RecursoNoEncontradoException("El perfil no está publicado"));
+        return restauradorMapper.toPerfilPublico(perfil);
     }
 
 
@@ -581,12 +717,16 @@ public class RestauradorService {
 
         PerfilRestaurador perfil =
                 perfilRestauradorRepository
-                        .findByRestaurador_UsuariosId(restauradorId)
+                        .bloquearPorRestauradorId(restauradorId)
                         .orElseThrow(
                                 () -> new RecursoNoEncontradoException(
                                         "Debes completar tu perfil de restaurador antes de actualizar tu disponibilidad"
                                 )
                         );
+
+        if (perfil.getDisponibilidadRestaurador() == request.disponibilidadRestaurador()) {
+            return restauradorMapper.toPerfilCompleto(perfil);
+        }
 
         perfil.setDisponibilidadRestaurador(
                 request.disponibilidadRestaurador()
@@ -597,7 +737,7 @@ public class RestauradorService {
         );
 
         PerfilRestaurador guardado =
-                perfilRestauradorRepository.save(perfil);
+                perfilRestauradorRepository.saveAndFlush(perfil);
 
         return restauradorMapper.toPerfilCompleto(guardado);
     }
@@ -642,6 +782,12 @@ public class RestauradorService {
      * También se exige que la antigüedad pertenezca al
      * restaurador autenticado.
      */
+
+    private Antiguedad bloquearAsignadaOFallar(UUID antiguedadId, UUID restauradorId) {
+        return antiguedadRepository.bloquearDelRestaurador(antiguedadId, restauradorId)
+                .orElseThrow(() -> new RecursoNoEncontradoException(
+                        "La antigüedad solicitada no está asignada al restaurador autenticado"));
+    }
 
     private Antiguedad buscarAsignadaOFallar(
             UUID antiguedadId,
@@ -745,7 +891,11 @@ public class RestauradorService {
         return antiguedadMapper.toDetalle(
                 antiguedad,
                 dimensionResponse,
-                fotosEstadoInicial
+                fotosEstadoInicial,
+                fotografiaAntiguedadRepository
+                        .findByAntiguedad_AntiguedadesIdAndTipoFotografiaOrderBySubidaEnFotografiaAsc(
+                                antiguedad.getAntiguedadesId(), TipoFotografia.ESTADO_FINAL)
+                        .stream().map(FotografiaAntiguedad::getUrlAlmacenFotografia).toList()
         );
     }
 }

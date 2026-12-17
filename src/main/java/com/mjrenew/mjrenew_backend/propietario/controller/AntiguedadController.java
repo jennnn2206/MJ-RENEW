@@ -7,12 +7,18 @@ import com.mjrenew.mjrenew_backend.propietario.dto.AntiguedadCreateRequest;
 import com.mjrenew.mjrenew_backend.propietario.dto.AntiguedadDetalleResponse;
 import com.mjrenew.mjrenew_backend.propietario.dto.AntiguedadResumenResponse;
 import com.mjrenew.mjrenew_backend.propietario.dto.PublicarEnCatalogoRequest;
+import com.mjrenew.mjrenew_backend.propietario.dto.ActualizarPrecioCatalogoRequest;
+import com.mjrenew.mjrenew_backend.propietario.dto.PublicacionCatalogoPropietarioResponse;
+import com.mjrenew.mjrenew_backend.propietario.service.PrecioCatalogoService;
+import com.mjrenew.mjrenew_backend.propietario.dto.SolicitarEntregaPropietarioRequest;
+import com.mjrenew.mjrenew_backend.propietario.dto.RecoleccionPropietarioResponse;
 import com.mjrenew.mjrenew_backend.propietario.dto.RechazarCotizacionRequest;
 import com.mjrenew.mjrenew_backend.propietario.dto.SeleccionarRestauradorRequest;
 import com.mjrenew.mjrenew_backend.propietario.service.AntiguedadService;
 import com.mjrenew.mjrenew_backend.restaurador.dto.AvanceRestauracionResumenResponse;
 import com.mjrenew.mjrenew_backend.restaurador.dto.CotizacionResumenResponse;
 import com.mjrenew.mjrenew_backend.restaurador.dto.PerfilRestauradorPublicoResponse;
+import com.mjrenew.mjrenew_backend.restaurador.dto.RestauradorFiltrosRequest;
 import com.mjrenew.mjrenew_backend.restaurador.service.RestauradorService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
@@ -34,13 +40,19 @@ public class AntiguedadController {
 
     private final AntiguedadService antiguedadService;
     private final RestauradorService restauradorService;
+    private final PrecioCatalogoService preciosCatalogo;
+    private final com.mjrenew.mjrenew_backend.propietario.service.RegistroAntiguedadService registro;
 
     public AntiguedadController(
             AntiguedadService antiguedadService,
-            RestauradorService restauradorService
+            RestauradorService restauradorService,
+            PrecioCatalogoService preciosCatalogo,
+            com.mjrenew.mjrenew_backend.propietario.service.RegistroAntiguedadService registro
     ) {
         this.antiguedadService = antiguedadService;
         this.restauradorService = restauradorService;
+        this.preciosCatalogo = preciosCatalogo;
+        this.registro = registro;
     }
 
     @PostMapping(value = "/registrarAntiguedad", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -52,10 +64,10 @@ public class AntiguedadController {
     ) {
 
         AntiguedadDetalleResponse response =
-                antiguedadService.crear(
+                registro.registrar(
                         request,
                         fotos,
-                        principal.getUsuario()
+                        principal.getUsuario().getUsuariosId()
                 );
 
         return ResponseEntity
@@ -67,7 +79,7 @@ public class AntiguedadController {
     @PreAuthorize("hasRole('PROPIETARIO')")
     public ResponseEntity<Page<AntiguedadResumenResponse>>
     obtenerMisAntiguedades(
-            Pageable pageable,
+            @org.springframework.data.web.PageableDefault(sort = {"registradaEnAntiguedad", "antiguedadesId"}, direction = org.springframework.data.domain.Sort.Direction.DESC) Pageable pageable,
             @AuthenticationPrincipal UsuarioPrincipal principal
     ) {
 
@@ -113,11 +125,13 @@ public class AntiguedadController {
     @PreAuthorize("hasRole('PROPIETARIO')")
     public ResponseEntity<Page<PerfilRestauradorPublicoResponse>>
     buscarRestauradores(
+            @Valid @ModelAttribute RestauradorFiltrosRequest filtros,
             Pageable pageable
     ) {
 
         return ResponseEntity.ok(
                 restauradorService.buscarRestauradores(
+                        filtros,
                         pageable
                 )
         );
@@ -209,6 +223,14 @@ public class AntiguedadController {
         );
     }
 
+    @PostMapping("/confirmarEntregaRecoleccion/{trasladoId}")
+    @PreAuthorize("hasRole('PROPIETARIO')")
+    public ResponseEntity<RecoleccionPropietarioResponse> confirmarEntregaRecoleccion(
+            @PathVariable UUID trasladoId, @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ResponseEntity.ok(antiguedadService.confirmarEntregaRecoleccion(
+                trasladoId, principal.getUsuario().getUsuariosId()));
+    }
+
     @PostMapping("/abrirDecisionEnTaller/{antiguedadId}")
     @PreAuthorize("hasRole('PROPIETARIO')")
     public ResponseEntity<AntiguedadDetalleResponse> abrirDecisionEnTaller(
@@ -220,9 +242,10 @@ public class AntiguedadController {
     @PostMapping("/solicitarDevolucionTaller/{antiguedadId}")
     @PreAuthorize("hasRole('PROPIETARIO')")
     public ResponseEntity<AntiguedadDetalleResponse> solicitarDevolucionTaller(
-            @PathVariable UUID antiguedadId, @AuthenticationPrincipal UsuarioPrincipal principal) {
+            @PathVariable UUID antiguedadId, @Valid @RequestBody SolicitarEntregaPropietarioRequest request,
+            @AuthenticationPrincipal UsuarioPrincipal principal) {
         return ResponseEntity.ok(antiguedadService.solicitarDevolucionTaller(
-                antiguedadId, principal.getUsuario().getUsuariosId()));
+                antiguedadId, principal.getUsuario().getUsuariosId(), request));
     }
 
     @PostMapping("/confirmarRecogidaPersonal/{antiguedadId}")
@@ -239,6 +262,14 @@ public class AntiguedadController {
             @PathVariable UUID antiguedadId, @AuthenticationPrincipal UsuarioPrincipal principal) {
         return ResponseEntity.ok(antiguedadService.conservarRestauracion(
                 antiguedadId, principal.getUsuario().getUsuariosId()));
+    }
+
+    @PostMapping("/actualizarPrecioCatalogo/{antiguedadId}")
+    @PreAuthorize("hasRole('PROPIETARIO')")
+    public ResponseEntity<PublicacionCatalogoPropietarioResponse> actualizarPrecioCatalogo(
+            @PathVariable UUID antiguedadId, @Valid @RequestBody ActualizarPrecioCatalogoRequest request,
+            @AuthenticationPrincipal UsuarioPrincipal principal) {
+        return ResponseEntity.ok(preciosCatalogo.actualizar(antiguedadId, principal.getUsuario().getUsuariosId(), request));
     }
 
     @PostMapping("/publicarEnCatalogo/{antiguedadId}")

@@ -6,6 +6,9 @@ import com.mjrenew.mjrenew_backend.propietario.dto.AntiguedadDetalleResponse;
 import com.mjrenew.mjrenew_backend.propietario.dto.AntiguedadResumenResponse;
 import com.mjrenew.mjrenew_backend.propietario.dto.AvisoIntentoFallidoResponse;
 import com.mjrenew.mjrenew_backend.propietario.dto.DimensionResponse;
+import com.mjrenew.mjrenew_backend.propietario.dto.EntregaPropietarioResponse;
+import com.mjrenew.mjrenew_backend.propietario.dto.RecoleccionPropietarioResponse;
+import com.mjrenew.mjrenew_backend.propietario.dto.PublicacionCatalogoPropietarioResponse;
 import com.mjrenew.mjrenew_backend.propietario.entity.Dimension;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -28,6 +31,14 @@ public interface AntiguedadMapper {
     @Mapping(target = "restauracionInicioAntiguedad", ignore = true)
     @Mapping(target = "restauracionFinAntiguedad", ignore = true)
     @Mapping(target = "motivoRechazoEvaluacion", ignore = true)
+    @Mapping(target = "direccionValidada", ignore = true)
+    @Mapping(target = "ciudadUbicacion", ignore = true)
+    @Mapping(target = "estadoUbicacion", ignore = true)
+    @Mapping(target = "latitudUbicacion", ignore = true)
+    @Mapping(target = "longitudUbicacion", ignore = true)
+    @Mapping(target = "geocodificadaEn", ignore = true)
+    @Mapping(target = "fuenteGeocodificacion", ignore = true)
+    @Mapping(target = "huellaCaptura", ignore = true)
     Antiguedad toEntity(AntiguedadCreateRequest request);
 
     @Mapping(target = "antiguedadId", source = "antiguedad.antiguedadesId")
@@ -40,7 +51,33 @@ public interface AntiguedadMapper {
     @Mapping(target = "nombreCompletoRestaurador", source = "antiguedad.restaurador.nombreCompletoUsuario")
     @Mapping(target = "dimension", source = "dimension")
     @Mapping(target = "fotosEstadoInicial", source = "fotosEstadoInicial")
-    AntiguedadDetalleResponse toDetalle(Antiguedad antiguedad, DimensionResponse dimension, List<String> fotosEstadoInicial);
+    @Mapping(target = "fotosEstadoFinal", source = "fotosEstadoFinal")
+    @Mapping(target = "entregaPropietario", source = "entregaPropietario")
+    @Mapping(target = "recoleccion", source = "recoleccion")
+    @Mapping(target = "publicacionCatalogo", source = "publicacionCatalogo")
+    @Mapping(target = "ubicacion", ignore = true)
+    @Mapping(target = "fotografiasCaptura", ignore = true)
+    AntiguedadDetalleResponse toDetalle(Antiguedad antiguedad, DimensionResponse dimension,
+                                      List<String> fotosEstadoInicial, List<String> fotosEstadoFinal,
+                                      EntregaPropietarioResponse entregaPropietario,
+                                      RecoleccionPropietarioResponse recoleccion,
+                                      PublicacionCatalogoPropietarioResponse publicacionCatalogo);
+
+    default AntiguedadDetalleResponse toDetalle(Antiguedad antiguedad, DimensionResponse dimension,
+            List<String> fotosEstadoInicial, List<String> fotosEstadoFinal, EntregaPropietarioResponse entrega,
+            RecoleccionPropietarioResponse recoleccion) {
+        return toDetalle(antiguedad, dimension, fotosEstadoInicial, fotosEstadoFinal, entrega, recoleccion, null);
+    }
+
+    default AntiguedadDetalleResponse toDetalle(Antiguedad antiguedad, DimensionResponse dimension,
+            List<String> fotosEstadoInicial, List<String> fotosEstadoFinal, EntregaPropietarioResponse entrega) {
+        return toDetalle(antiguedad, dimension, fotosEstadoInicial, fotosEstadoFinal, entrega, null);
+    }
+
+    default AntiguedadDetalleResponse toDetalle(Antiguedad antiguedad, DimensionResponse dimension,
+            List<String> fotosEstadoInicial, List<String> fotosEstadoFinal) {
+        return toDetalle(antiguedad, dimension, fotosEstadoInicial, fotosEstadoFinal, null);
+    }
 
     @Mapping(target = "altoCm", source = "altoCmAntiguedad")
     @Mapping(target = "anchoCm", source = "anchoCmAntiguedad")

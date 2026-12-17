@@ -1,17 +1,13 @@
 package com.mjrenew.mjrenew_backend.catalogo;
 
 import com.mjrenew.mjrenew_backend.catalogo.entity.CatalogoAntiguedad;
-import com.mjrenew.mjrenew_backend.catalogo.mapper.CatalogoAntiguedadMapper;
 import com.mjrenew.mjrenew_backend.catalogo.repository.CatalogoAntiguedadRepository;
-import com.mjrenew.mjrenew_backend.catalogo.service.CatalogoAntiguedadService;
+import com.mjrenew.mjrenew_backend.catalogo.service.CatalogoCompraReservaService;
 import com.mjrenew.mjrenew_backend.nucleo.antiguedad.entity.Antiguedad;
 import com.mjrenew.mjrenew_backend.nucleo.enums.EstadoAntiguedad;
 import com.mjrenew.mjrenew_backend.nucleo.exception.SolicitudInvalidaException;
 import com.mjrenew.mjrenew_backend.nucleo.usuario.entity.Usuario;
-import com.mjrenew.mjrenew_backend.propietario.repository.DimensionRepository;
-import com.mjrenew.mjrenew_backend.propietario.repository.FotografiaAntiguedadRepository;
 import com.mjrenew.mjrenew_backend.transaccion.repository.TransaccionBancariaRepository;
-import com.mjrenew.mjrenew_backend.transaccion.service.StripeCheckoutService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -29,12 +25,8 @@ import static org.mockito.Mockito.when;
 class CatalogoDemoCompraTest {
 
     @Mock CatalogoAntiguedadRepository catalogoRepository;
-    @Mock FotografiaAntiguedadRepository fotografiaRepository;
-    @Mock DimensionRepository dimensionRepository;
     @Mock TransaccionBancariaRepository transaccionRepository;
-    @Mock CatalogoAntiguedadMapper catalogoMapper;
-    @Mock StripeCheckoutService stripeCheckoutService;
-    @InjectMocks CatalogoAntiguedadService service;
+    @InjectMocks CatalogoCompraReservaService service;
 
     @Test
     void piezaDeDemostracionNoIniciaCobro() {
@@ -48,7 +40,7 @@ class CatalogoDemoCompraTest {
         when(catalogoRepository.buscarParaCompra(catalogoId)).thenReturn(Optional.of(catalogo));
 
         assertThrows(SolicitudInvalidaException.class,
-                () -> service.iniciarCompra(catalogoId, new Usuario()));
-        verifyNoInteractions(transaccionRepository, stripeCheckoutService);
+                () -> service.reservar(catalogoId, new Usuario()));
+        verifyNoInteractions(transaccionRepository);
     }
 }

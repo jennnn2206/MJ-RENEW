@@ -23,43 +23,72 @@
         </div>
       </div>
       <div class="sidebar-label">Explorar</div>
-      <button class="sidebar-nav-item active" onclick="showSection('catalogo')">Catálogo</button>
-      <button class="sidebar-nav-item" onclick="showSection('favoritos')">Favoritos</button>
-      <button class="sidebar-nav-item" onclick="showSection('compras')">Mis compras</button>
+      <button class="sidebar-nav-item active" data-seccion-comprador="catalogo" onclick="showSection('catalogo')">Catálogo</button>
+      <button class="sidebar-nav-item" data-seccion-comprador="favoritos" onclick="showSection('favoritos')">Favoritos</button>
+      <button class="sidebar-nav-item" data-seccion-comprador="compras" onclick="showSection('compras')">Mis compras</button>
       <button class="sidebar-nav-item" onclick="Auth.logout().then(() => window.location.href='/login')">Cerrar sesión</button>
     </div>
   </aside>
 
   <main class="dashboard-main">
+    <div th:replace="~{fragmentos/bandeja-notificaciones :: bandeja-notificaciones}"></div>
 
     <!-- CATÁLOGO -->
     <div id="section-catalogo" class="dash-section">
       <div style="margin-bottom:24px">
         <h2 id="welcome-title" style="font-size:1.8rem"></h2>
-        <p style="color:var(--ink2)">Encuentra piezas únicas con historia verificada</p>
+        <p style="color:var(--ink2)">Explora antigüedades restauradas y conoce su proceso.</p>
       </div>
 
       <div style="max-width:540px;margin-bottom:20px">
         <div class="search-bar">
-          <input class="search-input" id="search-input" placeholder="Busca por tipo de mueble..." oninput="filterCatalog()">
+          <input class="search-input" id="search-input" type="search" maxlength="100" aria-label="Buscar por tipo de mueble" placeholder="Busca por tipo de mueble..." oninput="programarFiltro()">
           <button class="search-btn" onclick="filterCatalog()">Buscar</button>
         </div>
       </div>
-
-      <div style="display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap" id="tag-filters">
-        <button class="btn btn-ghost btn-sm" onclick="filterByTipo('')">Todos</button>
+      <details class="comprador-filtros" open>
+        <summary>Filtros avanzados</summary>
+        <div class="comprador-filtros-grid">
+          <fieldset class="comprador-filtro-tipos"><legend class="filter-label">Tipo de mueble</legend><div class="filter-options" id="filter-tipo-options"></div></fieldset>
+          <div><label class="filter-label" for="filter-material">Material</label><select class="form-control" id="filter-material" onchange="filterCatalog()"></select></div>
+          <div><label class="filter-label" for="filter-estilo">Estilo o época</label><select class="form-control" id="filter-estilo" onchange="filterCatalog()"></select></div>
+          <fieldset class="comprador-filtro-precios"><legend class="filter-label">Precio (MXN)</legend><div class="price-inputs">
+            <div><label for="price-min">Desde</label><input class="form-control" type="number" id="price-min" min="0" max="99999999.99" step="0.01" placeholder="Sin mínimo" onchange="filterCatalog()"></div>
+            <div><label for="price-max">Hasta</label><input class="form-control" type="number" id="price-max" min="0" max="99999999.99" step="0.01" placeholder="Sin máximo" onchange="filterCatalog()"></div>
+          </div></fieldset>
+        </div>
+        <button class="btn btn-ghost btn-sm" type="button" onclick="clearFilters()">Limpiar filtros</button>
+      </details>
+      <div id="active-filters" class="comprador-filtros-activos"></div>
+      <div class="results-row comprador-resultados">
+        <p id="results-count">Cargando antigüedades...</p>
+        <select class="sort-select" id="catalogo-orden" onchange="sortCatalog()" aria-label="Ordenar catálogo">
+          <option value="default">Más recientes</option><option value="precio-asc">Precio: menor a mayor</option><option value="precio-desc">Precio: mayor a menor</option>
+        </select>
       </div>
-
-      <div class="catalog-grid" id="dashboard-catalog"></div>
+      <p id="catalogo-estado" role="status" aria-live="polite"></p>
+      <div class="catalog-grid" id="dashboard-catalog" aria-busy="false"></div>
+      <nav class="catalogo-paginacion" aria-label="Páginas del catálogo">
+        <button class="btn btn-ghost" id="catalogo-anterior" type="button" disabled>Anterior</button>
+        <span id="catalogo-pagina" aria-live="polite"></span>
+        <button class="btn btn-ghost" id="catalogo-siguiente" type="button" disabled>Siguiente</button>
+      </nav>
     </div>
 
     <!-- FAVORITOS -->
     <div id="section-favoritos" class="dash-section" style="display:none">
       <div style="margin-bottom:24px">
         <h2 style="font-size:1.5rem">Mis favoritos</h2>
-        <p style="color:var(--ink2)">Piezas que has guardado para después</p>
+        <p style="color:var(--ink2)">Antigüedades guardadas en este navegador para tu cuenta.</p>
       </div>
-      <div class="catalog-grid" id="favs-grid"></div>
+      <p id="favoritos-estado" role="status" aria-live="polite"></p>
+      <div class="catalog-grid" id="favs-grid" aria-busy="false"></div>
+      <nav class="catalogo-paginacion" aria-label="Páginas de favoritos">
+        <button class="btn btn-ghost" id="favoritos-anterior" type="button" disabled>Anterior</button>
+        <span id="favoritos-pagina" aria-live="polite"></span>
+        <button class="btn btn-ghost" id="favoritos-siguiente" type="button" disabled>Siguiente</button>
+        <button class="btn btn-ghost" id="favoritos-actualizar" type="button">Actualizar favoritos</button>
+      </nav>
     </div>
 
     <!-- COMPRAS -->
@@ -77,6 +106,22 @@
   </main>
 </div>
 
+<div class="modal-overlay" id="modal-ficha-catalogo" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="ficha-catalogo-titulo">
+  <div class="modal-box">
+    <div class="modal-header"><h2 id="ficha-catalogo-titulo">Ficha de la antigüedad</h2><button class="modal-close" aria-label="Cerrar ficha" onclick="Modal.close('modal-ficha-catalogo')">×</button></div>
+    <div id="piece-content"></div>
+  </div>
+</div>
+<div class="modal-overlay" id="modal-buy" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="compra-catalogo-titulo">
+  <div class="modal-box modal-sm">
+    <div class="modal-header"><h2 id="compra-catalogo-titulo">Comprar antigüedad</h2><button class="modal-close" aria-label="Cerrar confirmación de compra" onclick="Modal.close('modal-buy')">×</button></div>
+    <p id="buy-piece-name"></p>
+    <p>Al confirmar se abrirá Stripe Checkout. La compra se confirma después de verificar el pago.</p>
+    <div id="buy-error" class="form-error" role="alert"></div><div id="buy-success" hidden></div>
+    <div class="modal-actions"><button class="btn btn-gold" id="buy-confirm-btn" onclick="confirmPurchase()">Confirmar compra</button><button class="btn btn-ghost" onclick="Modal.close('modal-buy')">Cancelar</button></div>
+  </div>
+</div>
+
 <script th:src="@{/js/data/afd-estados.js}"></script>
 <script th:src="@{/js/data/catalogo.js}"></script>
 <script th:src="@{/js/data/restauradores.js}"></script>
@@ -90,107 +135,9 @@
 <script th:src="@{/js/lightbox.js}"></script>
 <script th:src="@{/js/app.js}"></script>
 <script th:src="@{/js/comprador-compras.js}"></script>
-<script>
-  const user = Auth.requireAuth('/login', 'comprador');
-  if (user) {
-    document.getElementById('welcome-title').textContent = `Hola, ${user.name.split(' ')[0]}`;
-    document.getElementById('sb-name').textContent = user.name;
-    document.getElementById('sb-avatar').textContent = Utils.initials(user.name);
-    renderHeader(false);
-  }
-
-  function showSection(id) {
-    document.querySelectorAll('.dash-section').forEach(s => s.style.display = 'none');
-    document.getElementById('section-' + id).style.display = 'block';
-    document.querySelectorAll('.sidebar-nav-item').forEach(b => b.classList.remove('active'));
-    const btn = [...document.querySelectorAll('.sidebar-nav-item')].find(b => b.onclick?.toString().includes(`'${id}'`));
-    if (btn) btn.classList.add('active');
-    if (id === 'favoritos') renderFavs();
-    if (id === 'compras') ComprasComprador.cargar();
-  }
-
-  let catalogoCompleto = [];
-
-  function piezaCardHtml(p) {
-    return `
-      <div class="piece-card" onclick="viewPiece('${p.catalogoId}')">
-        <div class="piece-card-img-wrap">
-          <img src="${fotoConFallback(p.urlFotoPortada)}" alt="${tipoMuebleLabel(p.tipoMueble)}" loading="lazy">
-          <button class="piece-card-fav ${isFavId(p.catalogoId) ? 'active' : ''}"
-            onclick="event.stopPropagation(); toggleFav('${p.catalogoId}', this)" aria-label="Agregar a favoritos">♡</button>
-          <span class="piece-card-status"><span class="badge badge-green">Restaurado</span></span>
-        </div>
-        <div class="piece-card-body">
-          <div class="piece-card-tag">${tipoMuebleLabel(p.tipoMueble)}</div>
-          <h4>${tipoMuebleLabel(p.tipoMueble)}</h4>
-          <div class="piece-card-meta"><span class="piece-card-price">${Utils.formatCurrency(p.precioMxn)}</span></div>
-        </div>
-      </div>
-    `;
-  }
-
-  function renderGridInto(containerId, list) {
-    const el = document.getElementById(containerId);
-    el.innerHTML = list.length ? list.map(piezaCardHtml).join('')
-            : `<div class="empty-state" style="grid-column:1/-1"><h3>Sin resultados</h3><p>Intenta con otra búsqueda.</p></div>`;
-  }
-
-  async function cargarCatalogo() {
-    try {
-      const page = await Api.explorarCatalogo();
-      catalogoCompleto = page.content || [];
-    } catch (err) {
-      Toast.show('No se pudo cargar el catálogo: ' + err.message, 'error');
-      catalogoCompleto = [];
-    }
-    const tipos = [...new Set(catalogoCompleto.map(p => p.tipoMueble))];
-    document.getElementById('tag-filters').innerHTML =
-            `<button class="btn btn-ghost btn-sm" onclick="filterByTipo('')">Todos</button>` +
-            tipos.map(t => `<button class="btn btn-ghost btn-sm" onclick="filterByTipo('${t}')">${tipoMuebleLabel(t)}</button>`).join('');
-    renderGridInto('dashboard-catalog', catalogoCompleto);
-  }
-
-  let currentTipo = '';
-  function filterByTipo(tipo) {
-    currentTipo = tipo;
-    const search = document.getElementById('search-input').value.toLowerCase().trim();
-    let result = catalogoCompleto;
-    if (tipo) result = result.filter(p => p.tipoMueble === tipo);
-    if (search) result = result.filter(p => tipoMuebleLabel(p.tipoMueble).toLowerCase().includes(search));
-    renderGridInto('dashboard-catalog', result);
-  }
-
-  function filterCatalog() { filterByTipo(currentTipo); }
-
-  function isFavId(id) {
-    const favs = JSON.parse(localStorage.getItem('mjrenew_favs') || '[]');
-    return favs.includes(id);
-  }
-
-  function toggleFav(id, btn) {
-    let favs = JSON.parse(localStorage.getItem('mjrenew_favs') || '[]');
-    const idx = favs.indexOf(id);
-    if (idx === -1) { favs.push(id); btn.textContent = '♥'; btn.classList.add('active'); Toast.show('Agregado a favoritos', 'success'); }
-    else { favs.splice(idx, 1); btn.textContent = '♡'; btn.classList.remove('active'); Toast.show('Eliminado de favoritos', 'info'); }
-    localStorage.setItem('mjrenew_favs', JSON.stringify(favs));
-  }
-
-  function renderFavs() {
-    const favs = JSON.parse(localStorage.getItem('mjrenew_favs') || '[]');
-    const favPieces = catalogoCompleto.filter(p => favs.includes(p.catalogoId));
-    renderGridInto('favs-grid', favPieces);
-  }
-
-  window.viewPiece = (id) => { window.location.href = `/pieza?id=${id}`; };
-
-  cargarCatalogo();
-  // MJRENEW-STRIPE: solo el webhook confirma la venta.
-  const resultadoPago = new URLSearchParams(window.location.search).get('pago');
-  if (resultadoPago === 'exitoso') {
-    Toast.show('Regresaste de Stripe. Espera la confirmación de tu compra.', 'info', 7000);
-  } else if (resultadoPago === 'cancelado') {
-    Toast.show('No se completó el pago. La reserva vencerá si no se paga.', 'info', 6000);
-  }
-</script>
+<script th:src="@{/js/bandeja-notificaciones.js}"></script>
+<script th:src="@{/js/pieza-catalogo.js}"></script>
+<script th:src="@{/js/catalogo-filtros.js}"></script>
+<script th:src="@{/js/comprador-catalogo.js}"></script>
 </body>
 </html>

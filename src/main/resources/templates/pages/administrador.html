@@ -57,7 +57,13 @@
         <h2 style="font-size:1.5rem">Restauradores pendientes de aprobación</h2>
         <p style="color:var(--ink2)">Revisa el perfil antes de aprobarlo — una vez aprobado, aparece en las búsquedas de los propietarios.</p>
       </div>
-      <div id="restauradores-list"></div>
+      <p>Revisa el nombre público, la ciudad, la descripción y las fotografías. El perfil no debe incluir datos de contacto directo.</p>
+      <div id="restauradores-list" aria-busy="false"></div>
+      <nav class="catalogo-paginacion" aria-label="Revisión de restauradores">
+        <button id="revision-anterior" class="btn btn-sm" type="button">Anterior</button>
+        <span id="revision-pagina"></span>
+        <button id="revision-siguiente" class="btn btn-sm" type="button">Siguiente</button>
+      </nav>
     </div>
 
     <!-- DISPUTAS ABIERTAS -->
@@ -82,9 +88,20 @@
     <div id="section-traslados" class="dash-section" style="display:none">
       <div style="margin-bottom:24px">
         <h2 style="font-size:1.5rem">Crear traslado</h2>
-        <p style="color:var(--ink2)">Agenda la recolección o la entrega al propietario. Sin esto la pieza se queda
-          atascada en PAGO_EN_ESCROW (recolección) o RESTAURACION_LISTA (entrega) y nunca avanza.</p>
+        <p style="color:var(--ink2)">Agenda la recolección de una antigüedad. Asigna las entregas al propietario desde las solicitudes con horario confirmado.</p>
       </div>
+      <section class="card" style="margin-bottom:24px">
+        <h3>Entregas al propietario pendientes de asignación</h3>
+        <button class="btn btn-ghost" onclick="cargarEntregasPropietario()">Actualizar solicitudes</button>
+        <div id="entregas-propietario-list" aria-live="polite"></div>
+        <div id="entregas-propietario-paginacion"></div>
+      </section>
+      <section class="card" style="margin-bottom:24px">
+        <h3>Historial de recolecciones</h3>
+        <button class="btn btn-ghost" onclick="cargarHistorialRecolecciones()">Actualizar historial</button>
+        <div id="recolecciones-historial" aria-live="polite"></div>
+        <div id="recolecciones-paginacion"></div>
+      </section>
       <div class="card-elevated" style="max-width:640px">
         <div class="form-group">
           <label class="form-label">ID de la antigüedad</label>
@@ -98,8 +115,7 @@
           <label class="form-label">Tipo de traslado</label>
           <select class="form-control" id="ct-tipo">
             <option value="RECOLECCION">Recolección (de la casa del propietario al taller)</option>
-            <option value="ENTREGA_PROPIETARIO">Entrega al propietario (del taller a su casa)</option>
-          </select>
+            </select>
         </div>
         <div class="grid-2">
           <div class="form-group"><label class="form-label">Dirección origen</label><input type="text" class="form-control" id="ct-origen" placeholder="Calle, número, ciudad"></div>
@@ -154,11 +170,13 @@
 <script th:src="@{/js/data/panel-restaurador.js}"></script>
 <script th:src="@{/js/autenticacion.js}"></script>
 <script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/entregas-propietario.js}"></script>
 <script th:src="@{/js/utilidades.js}"></script>
 <script th:src="@{/js/notificaciones.js}"></script>
 <script th:src="@{/js/modal.js}"></script>
 <script th:src="@{/js/lightbox.js}"></script>
 <script th:src="@{/js/app.js}"></script>
+<script th:src="@{/js/restauradores-revision.js}"></script>
 <script>
   const user = Auth.requireAuth('/login', 'administrador');
   if (user) {
@@ -180,59 +198,8 @@
   }
 
   // ── RESTAURADORES PENDIENTES ────────────────────────────────────
-  let restauradoresPendientes = [];
-  let errorRestauradores = null;
-
-  async function cargarRestauradoresPendientes() {
-    try {
-      const page = await Api.obtenerRestauradoresPendientes();
-      restauradoresPendientes = page.content || [];
-      errorRestauradores = null;
-    } catch (err) {
-      errorRestauradores = err.message;
-      restauradoresPendientes = [];
-    }
-    renderRestauradoresPendientes();
-  }
-
-  function renderRestauradoresPendientes() {
-    const cont = document.getElementById('restauradores-list');
-    document.getElementById('restauradores-badge').textContent = restauradoresPendientes.length;
-    document.getElementById('stat-restauradores').textContent = restauradoresPendientes.length;
-
-    if (errorRestauradores) {
-      cont.innerHTML = `<div class="empty-state"><h3>No se pudo consultar</h3><p>${errorRestauradores}</p>
-        <button class="btn btn-primary" onclick="cargarRestauradoresPendientes()">Reintentar</button></div>`;
-      return;
-    }
-    if (!restauradoresPendientes.length) {
-      cont.innerHTML = `<div class="empty-state"><h3>Sin solicitudes pendientes</h3><p>Cuando un restaurador complete su perfil, aparecerá aquí.</p></div>`;
-      return;
-    }
-    cont.innerHTML = restauradoresPendientes.map(r => `
-      <div class="request-card" style="margin-bottom:16px">
-        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
-          <div>
-            <h4 style="font-family:'Playfair Display',serif">${r.especialidadRestaurador || 'Sin especialidad'}</h4>
-            <p style="font-size:1rem;color:var(--ink2)">${r.anosExperienciaRestaurador ?? '—'} años de experiencia</p>
-            <p style="font-size:1rem;color:var(--ink2);margin-top:6px">${r.descripcionBioRestaurador || 'Sin descripción.'}</p>
-          </div>
-          <button class="btn btn-primary btn-sm" onclick="aprobarRestauradorActual('${r.restauradorId}')">Aprobar</button>
-        </div>
-      </div>
-    `).join('');
-  }
-
-  async function aprobarRestauradorActual(restauradorId) {
-    if (!confirm('¿Aprobar a este restaurador? Podrá recibir solicitudes de inmediato.')) return;
-    try {
-      await Api.aprobarRestaurador(restauradorId);
-      Toast.show('Restaurador aprobado', 'success');
-      await cargarRestauradoresPendientes();
-    } catch (err) {
-      Toast.show(err.message, 'error');
-    }
-  }
+  const revisionRestauradores = RevisionRestauradores.iniciar();
+  async function cargarRestauradoresPendientes() { return revisionRestauradores.cargar(); }
 
   // ── DISPUTAS ABIERTAS ────────────────────────────────────────────
   let disputas = [];
@@ -391,6 +358,35 @@
     }
   }
 
+  async function cargarHistorialRecolecciones(pagina = 0) {
+    const cont = document.getElementById('recolecciones-historial');
+    const navegacion = document.getElementById('recolecciones-paginacion');
+    cont.textContent = 'Cargando historial...';
+    navegacion.replaceChildren();
+    try {
+      const resultado = await Api.obtenerRecolecciones(pagina);
+      cont.replaceChildren();
+      if (!resultado.content.length) cont.textContent = 'No hay recolecciones en esta página.';
+      resultado.content.forEach(t => {
+        const fila = document.createElement('p');
+        fila.textContent = `Antigüedad ${t.antiguedadId} · Intento ${t.numeroIntento} · ${t.resultadoTraslado} · Acuse del propietario: ${t.recoleccionConfirmadaEn ? new Date(t.recoleccionConfirmadaEn).toLocaleString('es-MX') : 'Sin registrar'}`;
+        cont.append(fila);
+      });
+      const controles = [ ['Anterior', pagina - 1, !resultado.first], ['Siguiente', pagina + 1, !resultado.last] ];
+      for (const [texto, destino, visible] of controles) {
+        if (visible) {
+          const boton = document.createElement('button');
+          boton.textContent = texto;
+          boton.className = 'btn btn-ghost';
+          boton.onclick = () => cargarHistorialRecolecciones(destino);
+          navegacion.append(boton);
+        }
+      }
+    } catch (err) { cont.textContent = err.message; }
+  }
+
+  cargarHistorialRecolecciones();
+  cargarEntregasPropietario();
   cargarRestauradoresPendientes();
   cargarDisputas();
   cargarUsuarios();

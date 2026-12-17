@@ -1,15 +1,26 @@
 // MJRENEW-FLUJO: Spring Security es la fuente de verdad. localStorage solo acelera la UI.
 // Nunca usar el nombre/correo guardados en otro navegador para decidir a qué usuario pertenece una antigüedad.
 const Auth = {
+    async csrfHeaders() {
+        const res = await fetch('/api/auth/csrf', { credentials: 'same-origin', cache: 'no-store' });
+        if (!res.ok) throw new Error('No se pudo preparar la solicitud segura.');
+        const { headerName, token } = await res.json();
+        return { [headerName]: token };
+    },
+
     async login(email, password) {
         try {
             const res = await fetch('/api/auth/iniciarSesion', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...await this.csrfHeaders() },
                 credentials: 'same-origin',
                 body: JSON.stringify({ correoElectronico: email, contrasena: password }),
             });
-            if (!res.ok) return { success: false, error: await extraerError(res, 'Correo o contraseña incorrectos.') };
+            if (!res.ok) {
+                const body = await res.json().catch(() => ({}));
+                return { success: false, error: body.mensaje || 'Correo o contraseña incorrectos.',
+                    requiereVerificacion: body.error === 'CORREO_NO_VERIFICADO' };
+            }
             const user = guardarSesionLocal(await res.json());
             return { success: true, user };
         } catch {
@@ -21,13 +32,44 @@ const Auth = {
         try {
             const res = await fetch('/api/auth/registrarUsuario', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', ...await this.csrfHeaders() },
                 credentials: 'same-origin',
                 body: JSON.stringify({ nombreCompleto: name, correoElectronico: email, contrasena: password, tipoUsuario: tipo.toUpperCase() }),
             });
             if (!res.ok) return { success: false, error: await extraerError(res, 'No se pudo crear la cuenta.') };
-            // TODO ERS RF-002: sustituir inicio automático por verificación real de correo.
-            return this.login(email, password);
+            await res.json();
+            localStorage.removeItem('mjrenew_user');
+            return { success: true, pendienteVerificacion: true };
+        } catch {
+            return { success: false, error: 'No se pudo conectar con el servidor. Intenta de nuevo.' };
+        }
+    },
+
+    async reenviarVerificacion(email) {
+        return this.solicitudVerificacion('/api/auth/reenviarVerificacionCorreo', { correoElectronico: email });
+    },
+
+    async verificarCorreo(token) {
+        return this.solicitudVerificacion('/api/auth/verificarCorreo', { token });
+    },
+
+    async solicitarRecuperacionContrasena(correoElectronico) {
+        return this.solicitudVerificacion('/api/auth/solicitarRecuperacionContrasena', { correoElectronico });
+    },
+
+    async restablecerContrasena(token, nuevaContrasena) {
+        return this.solicitudVerificacion('/api/auth/restablecerContrasena', { token, nuevaContrasena });
+    },
+
+    async solicitudVerificacion(url, datos) {
+        try {
+            const res = await fetch(url, {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', ...await this.csrfHeaders() },
+                body: JSON.stringify(datos),
+            });
+            if (!res.ok) return { success: false, error: await extraerError(res, 'No se pudo completar la solicitud.') };
+            return { success: true, ...await res.json() };
         } catch {
             return { success: false, error: 'No se pudo conectar con el servidor. Intenta de nuevo.' };
         }
@@ -36,7 +78,9 @@ const Auth = {
     async logout() {
         // MJRENEW-FLUJO: esperar la invalidación de JSESSIONID antes de redirigir.
         try {
-            await fetch('/api/auth/cerrarSesion', { method: 'POST', credentials: 'same-origin' });
+            await fetch('/api/auth/cerrarSesion', {
+                method: 'POST', credentials: 'same-origin', headers: await this.csrfHeaders(),
+            });
         } finally {
             localStorage.removeItem('mjrenew_user');
         }

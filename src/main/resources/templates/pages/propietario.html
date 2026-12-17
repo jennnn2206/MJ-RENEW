@@ -37,9 +37,15 @@
 
   <!-- MAIN -->
   <main class="dashboard-main">
+    <div th:replace="~{fragmentos/bandeja-notificaciones :: bandeja-notificaciones}"></div>
 
     <!-- INICIO -->
     <div id="section-inicio" class="dash-section">
+      <details class="card" data-cobros="propietario" ontoggle="if (this.open) cargarCobros(this)">
+        <summary>Mis cobros</summary>
+        <button class="btn btn-ghost btn-sm" onclick="configurarCobros(this)">Configurar cuenta de cobros en Stripe</button>
+        <div data-movimientos aria-live="polite"></div>
+      </details>
       <div style="margin-bottom:28px">
         <h2 id="welcome-title" style="font-size:1.8rem"></h2>
         <p style="color:var(--ink2)">¿Qué quieres hacer hoy con tu pieza?</p>
@@ -123,13 +129,26 @@
             <select class="form-control" id="np-material"></select>
           </div>
         </div>
+        <div class="form-group" id="np-estilo-otro-grupo" hidden>
+          <label class="form-label" for="np-estilo-otro">Describe el otro estilo</label>
+          <input class="form-control" id="np-estilo-otro" maxlength="150">
+        </div>
+        <div class="form-group" id="np-material-otro-grupo" hidden>
+          <label class="form-label" for="np-material-otro">Describe el otro material</label>
+          <input class="form-control" id="np-material-otro" maxlength="150">
+        </div>
         <div class="form-group">
           <label class="form-label">¿Qué daños tiene?</label>
-          <textarea class="form-control" id="np-danios" rows="3" placeholder="Ej. Barniz desgastado, una pata floja..."></textarea>
+          <textarea class="form-control" id="np-danios" maxlength="1000" rows="3" placeholder="Ej. Barniz desgastado, una pata floja..."></textarea>
         </div>
         <div class="form-group">
           <label class="form-label">Procedencia / historia de la pieza</label>
-          <textarea class="form-control" id="np-procedencia" rows="3" placeholder="Ej. Heredada de mis abuelos..."></textarea>
+          <textarea class="form-control" id="np-procedencia" maxlength="300" rows="3" placeholder="Ej. Heredada de mis abuelos..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="np-direccion">¿Dónde está la antigüedad?</label>
+          <textarea class="form-control" id="np-direccion" maxlength="300" rows="3" placeholder="Calle, número, colonia, ciudad, estado y código postal"></textarea>
+          <p class="form-hint">Incluye calle y ciudad. Se guardará como pendiente de validar; la validación de coordenadas se habilitará más adelante.</p>
         </div>
       </div>
 
@@ -138,22 +157,29 @@
         <p class="eyebrow" style="margin-bottom:4px">Dimensiones (opcional)</p>
         <p style="font-size:1rem;color:var(--ink2);margin-bottom:10px">Ayudan al restaurador a evaluar tu pieza sin tenerla en sus manos.</p>
         <div class="grid-2" style="gap:0 16px">
-          <div class="form-group"><label class="form-label">Alto (cm)</label><input type="number" id="np-alto" class="form-control" placeholder="Ej. 80"></div>
-          <div class="form-group"><label class="form-label">Ancho (cm)</label><input type="number" id="np-ancho" class="form-control" placeholder="Ej. 50"></div>
-          <div class="form-group"><label class="form-label">Profundidad (cm)</label><input type="number" id="np-profundidad" class="form-control" placeholder="Ej. 40"></div>
-          <div class="form-group"><label class="form-label">Peso (kg)</label><input type="number" id="np-peso" class="form-control" placeholder="Ej. 15"></div>
+          <div class="form-group"><label class="form-label">Alto (cm)</label><input type="number" min="0.01" max="9999.99" step="0.01" id="np-alto" class="form-control" placeholder="Ej. 80"></div>
+          <div class="form-group"><label class="form-label">Ancho (cm)</label><input type="number" min="0.01" max="9999.99" step="0.01" id="np-ancho" class="form-control" placeholder="Ej. 50"></div>
+          <div class="form-group"><label class="form-label">Profundidad (cm)</label><input type="number" min="0.01" max="9999.99" step="0.01" id="np-profundidad" class="form-control" placeholder="Ej. 40"></div>
+          <div class="form-group"><label class="form-label">Peso (kg)</label><input type="number" min="0.01" max="9999.99" step="0.01" id="np-peso" class="form-control" placeholder="Ej. 15"></div>
         </div>
 
         <p class="eyebrow" style="margin:6px 0 4px">Fotografías (mínimo 3, máximo 10)</p>
-        <p style="font-size:1rem;color:var(--ink2);margin-bottom:10px">Sube fotos de frente, lado y parte posterior. Formatos JPG, PNG o WEBP, máximo 5 MB cada una.</p>
+        <p style="font-size:1rem;color:var(--ink2);margin-bottom:10px">Usa fotografías distintas de cada ángulo. JPG o PNG, hasta 10 MB y 25 megapíxeles cada una; menos de 50 MB en total.</p>
         <div class="form-group">
-          <input type="file" id="np-fotos" class="form-control" accept="image/jpeg,image/png,image/webp" multiple>
-          <div class="form-hint" id="np-fotos-hint"></div>
+          <label class="form-label" for="np-frente">Frente (obligatoria)</label>
+          <input type="file" id="np-frente" class="form-control" accept="image/jpeg,image/png">
+          <label class="form-label" for="np-lado">Lado (obligatoria)</label>
+          <input type="file" id="np-lado" class="form-control" accept="image/jpeg,image/png">
+          <label class="form-label" for="np-posterior">Parte posterior (obligatoria)</label>
+          <input type="file" id="np-posterior" class="form-control" accept="image/jpeg,image/png">
+          <label class="form-label" for="np-extras">Detalles adicionales (hasta 7)</label>
+          <input type="file" id="np-extras" class="form-control" accept="image/jpeg,image/png" multiple>
+          <div id="np-previews" class="modal-gallery" aria-label="Vista previa de fotografías"></div>
         </div>
       </div>
     </div>
 
-    <div id="np-error" class="form-error"></div>
+    <div id="np-error" class="form-error" role="alert"></div>
     <div class="modal-actions">
       <button class="btn btn-primary" id="np-submit" onclick="registrarNuevaPieza()">Registrar pieza</button>
       <button class="btn btn-ghost" onclick="Modal.close('modal-nueva-pieza')">Cancelar</button>
@@ -173,13 +199,41 @@
 </div>
 
 <!-- MODAL: Buscar restauradores -->
-<div class="modal-overlay" id="modal-restauradores">
+<div class="modal-overlay" id="modal-restauradores" role="dialog" aria-modal="true" aria-labelledby="restauradores-titulo" aria-hidden="true">
   <div class="modal-box">
     <div class="modal-header">
-      <h3 style="font-family:'Playfair Display',serif">Elige un restaurador</h3>
-      <button class="modal-close" onclick="Modal.close('modal-restauradores')">×</button>
+      <h3 id="restauradores-titulo" style="font-family:'Playfair Display',serif">Elige un restaurador</h3>
+      <button id="restauradores-cerrar" class="modal-close" aria-label="Cerrar búsqueda de restauradores" onclick="Modal.close('modal-restauradores')">×</button>
     </div>
-    <div id="restauradores-list" class="modal-list"></div>
+    <form id="restauradores-filtros">
+      <div class="form-group">
+        <label class="form-label" for="restaurador-ciudad">Ciudad</label>
+        <input id="restaurador-ciudad" class="form-control" type="search" maxlength="100" placeholder="Ej. Mérida">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="restaurador-especialidad">Especialidad</label>
+        <input id="restaurador-especialidad" class="form-control" type="search" maxlength="150" placeholder="Ej. madera o tapicería">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="restaurador-orden">Ordenar restauradores</label>
+        <select id="restaurador-orden" class="form-control">
+          <option value="especialidadRestaurador,asc">Especialidad (A–Z)</option>
+          <option value="anosExperienciaRestaurador,desc">Mayor experiencia</option>
+          <option value="anosExperienciaRestaurador,asc">Menor experiencia</option>
+        </select>
+      </div>
+      <button class="btn btn-primary btn-sm" type="submit">Buscar restauradores</button>
+      <button class="btn btn-sm" id="restauradores-limpiar" type="button">Limpiar búsqueda</button>
+    </form>
+    <p id="restauradores-estado" role="status" aria-live="polite"></p>
+    <p id="restauradores-error" role="alert" hidden></p>
+    <button id="restauradores-reintentar" class="btn btn-sm" type="button" hidden>Reintentar búsqueda</button>
+    <div id="restauradores-list" class="modal-list" aria-busy="false"></div>
+    <nav id="restauradores-paginacion" class="catalogo-paginacion" aria-label="Páginas de restauradores" hidden>
+      <button id="restauradores-anterior" class="btn btn-sm" type="button">Anterior</button>
+      <span id="restauradores-pagina"></span>
+      <button id="restauradores-siguiente" class="btn btn-sm" type="button">Siguiente</button>
+    </nav>
   </div>
 </div>
 
@@ -222,11 +276,46 @@
       <label class="form-label">Precio de venta (MXN)</label>
       <input type="number" class="form-control" id="pub-precio" placeholder="Ej. 15000">
     </div>
+    <label id="pub-taller" hidden>Dirección de recogida en el taller<input class="form-control" id="pub-direccion"></label>
     <div id="pub-error" class="form-error"></div>
     <div class="modal-actions">
       <button class="btn btn-primary" onclick="publicarEnCatalogoActual()">Publicar</button>
       <button class="btn btn-ghost" onclick="Modal.close('modal-publicar-catalogo')">Cancelar</button>
     </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-acuse-recoleccion">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>Entrega al transportista</h3>
+      <button class="modal-close" onclick="Modal.close('modal-acuse-recoleccion')">×</button>
+    </div>
+    <p>Revisa las fotografías y confirma únicamente cuando hayas entregado tu antigüedad al transportista.</p>
+    <div id="acuse-recoleccion-fotos"></div>
+    <label><input type="checkbox" id="acuse-recoleccion-entregada"> Entregué mi antigüedad y revisé las fotografías.</label>
+    <p id="acuse-recoleccion-error" role="alert"></p>
+    <button class="btn btn-primary" id="acuse-recoleccion-submit" onclick="confirmarAcuseRecoleccion()">Confirmar entrega al transportista</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-solicitud-entrega">
+  <div class="modal-box modal-sm">
+    <div class="modal-header">
+      <h3>Entrega a domicilio</h3>
+      <button class="modal-close" onclick="Modal.close('modal-solicitud-entrega')">×</button>
+    </div>
+    <p>Elige cuándo puedes recibir tu antigüedad. Podrás ajustar el horario mientras esté pendiente de asignación.</p>
+    <label for="se-domicilio">Domicilio de entrega</label>
+    <textarea class="form-control" id="se-domicilio" maxlength="300" required></textarea>
+    <label for="se-fecha">Fecha de entrega</label>
+    <input type="date" class="form-control" id="se-fecha" required>
+    <label for="se-inicio">Disponible desde</label>
+    <input type="time" class="form-control" id="se-inicio" required>
+    <label for="se-fin">Disponible hasta</label>
+    <input type="time" class="form-control" id="se-fin" required>
+    <div id="se-error" class="form-error" role="alert"></div>
+    <button class="btn btn-primary" id="se-submit" onclick="solicitarEntregaActual()">Confirmar horario</button>
   </div>
 </div>
 
@@ -237,9 +326,13 @@
 <script th:src="@{/js/data/panel-restaurador.js}"></script>
 <script th:src="@{/js/autenticacion.js}"></script>
 <script th:src="@{/js/api.js}"></script>
+<script th:src="@{/js/precio-catalogo.js}"></script>
 <script th:src="@{/js/utilidades.js}"></script>
 <script th:src="@{/js/notificaciones.js}"></script>
+<script th:src="@{/js/bandeja-notificaciones.js}"></script>
 <script th:src="@{/js/modal.js}"></script>
+<script th:src="@{/js/captura-antiguedad.js}"></script>
+<script th:src="@{/js/restauradores-busqueda.js}"></script>
 <script th:src="@{/js/lightbox.js}"></script>
 <script th:src="@{/js/app.js}"></script>
 <script>
@@ -279,6 +372,7 @@
       const page = await Api.misAntiguedades();
       misPiezas = page.content || [];
       errorCargaMisPiezas = null;
+      avisarRestauracionesTerminadas();
     } catch (err) {
       errorCargaMisPiezas = err.message;
       Toast.show('No se pudieron cargar tus piezas: ' + err.message, 'error');
@@ -297,6 +391,18 @@
     document.getElementById('stat-listas').textContent = listas;
   }
 
+  function avisarRestauracionesTerminadas() {
+    const usuarioId = Auth.getCurrentUser()?.id;
+    if (!usuarioId) return;
+    misPiezas.filter(p => p.estadoActualAntiguedad === 'RESTAURACION_LISTA').forEach(p => {
+      const clave = `mjrenew-restauracion-lista-${usuarioId}-${p.antiguedadId}`;
+      if (!localStorage.getItem(clave)) {
+        Toast.show('Tu antigüedad está restaurada. Revisa las fotografías finales y solicita la entrega desde Mis piezas.', 'success', 8000);
+        localStorage.setItem(clave, '1');
+      }
+    });
+  }
+
   function pieceCardHtml(p) {
     const info = estadoAntiguedadInfo(p.estadoActualAntiguedad);
     const nombre = `${tipoMuebleLabel(p.tipoMueble)}`;
@@ -309,10 +415,27 @@
     if (p.estadoActualAntiguedad === 'PRESUPUESTO_PRESENTADO') {
       acciones += `<button class="btn btn-primary btn-sm" onclick="abrirCotizacion('${p.antiguedadId}')">Ver cotización</button>`;
     }
+    if (p.estadoActualAntiguedad === 'EN_RECOLECCION') {
+      acciones += `<button class="btn btn-primary btn-sm" onclick="abrirAcuseRecoleccion('${p.antiguedadId}')">Revisar y confirmar entrega al transportista</button>`;
+    }
     if (ESTADOS_CON_AVANCES.includes(p.estadoActualAntiguedad)) {
       acciones += `<button class="btn btn-ghost btn-sm" onclick="abrirAvances('${p.antiguedadId}')">Ver avances</button>`;
     }
+    if (p.estadoActualAntiguedad === 'RESTAURACION_LISTA') {
+      acciones += `<button class="btn btn-primary btn-sm" onclick="decisionTaller('abrirDecisionEnTaller','${p.antiguedadId}')">Elegir destino de mi pieza</button>`;
+    }
+    if (p.estadoActualAntiguedad === 'DECISION_EN_TALLER') {
+      acciones += `<button class="btn btn-primary btn-sm" onclick="abrirSolicitudEntrega('${p.antiguedadId}')">Solicitar entrega a domicilio</button>
+        <button class="btn btn-ghost btn-sm" onclick="confirmarRecepcionRestaurada('${p.antiguedadId}', true)">Ya recogí mi pieza</button>
+        <button class="btn btn-ghost btn-sm" onclick="abrirPublicarCatalogo('${p.antiguedadId}', true)">Vender desde el taller</button>`;
+    }
+    if (p.estadoActualAntiguedad === 'SOLICITUD_DEVOLUCION_TALLER') {
+      acciones += `<button class="btn btn-primary btn-sm" onclick="abrirSolicitudEntrega('${p.antiguedadId}')">Elegir o consultar horario de entrega</button>`;
+    }
     if (p.estadoActualAntiguedad === 'ENTREGADO_AL_PROPIETARIO') {
+      acciones += `<button class="btn btn-primary btn-sm" onclick="confirmarRecepcionRestaurada('${p.antiguedadId}')">Confirmar que recibí mi pieza</button>`;
+    }
+    if (p.estadoActualAntiguedad === 'RESTAURACION_COMPLETADA') {
       acciones += `<button class="btn btn-gold btn-sm" onclick="abrirPublicarCatalogo('${p.antiguedadId}')">Publicar en catálogo</button>`;
     }
 
@@ -392,98 +515,25 @@
   }
 
   // ── REGISTRAR NUEVA PIEZA ──────────────────────────────────────
-  function llenarSelect(id, labels, placeholder) {
-    const el = document.getElementById(id);
-    el.innerHTML = `<option value="">${placeholder}</option>` +
-            Object.entries(labels).map(([value, label]) => `<option value="${value}">${label}</option>`).join('');
-  }
-
-  function openNuevaPiezaModal() {
-    llenarSelect('np-tipo', TIPO_MUEBLE_LABELS, 'Selecciona el tipo de mueble');
-    llenarSelect('np-estilo', ESTILO_MUEBLE_LABELS, 'Selecciona (opcional)');
-    llenarSelect('np-material', MATERIAL_MUEBLE_LABELS, 'Selecciona (opcional)');
-    document.getElementById('np-danios').value = '';
-    document.getElementById('np-procedencia').value = '';
-    ['np-alto', 'np-ancho', 'np-profundidad', 'np-peso'].forEach(id => document.getElementById(id).value = '');
-    document.getElementById('np-fotos').value = '';
-    document.getElementById('np-fotos-hint').textContent = '';
-    document.getElementById('np-error').classList.remove('visible');
-    Modal.open('modal-nueva-pieza');
-  }
-
-  const TIPOS_FOTO_PERMITIDOS = ['image/jpeg', 'image/png', 'image/webp'];
-  const TAMANO_MAX_FOTO_BYTES = 5 * 1024 * 1024;
-
-  function validarFotos(archivos, minimo) {
-    if (archivos.length < minimo) {
-      return `Necesitas al menos ${minimo} fotografía${minimo === 1 ? '' : 's'}.`;
-    }
-    if (archivos.length > 10) {
-      return 'No puedes subir más de 10 fotografías.';
-    }
-    for (const archivo of archivos) {
-      if (!TIPOS_FOTO_PERMITIDOS.includes(archivo.type)) {
-        return `"${archivo.name}" no es JPG, PNG ni WEBP.`;
-      }
-      if (archivo.size > TAMANO_MAX_FOTO_BYTES) {
-        return `"${archivo.name}" supera los 5 MB permitidos.`;
-      }
-    }
-    return null;
-  }
-
-  async function registrarNuevaPieza() {
-    const tipoMueble = document.getElementById('np-tipo').value;
-    const errEl = document.getElementById('np-error');
-    if (!tipoMueble) {
-      errEl.textContent = 'Selecciona el tipo de mueble.';
-      errEl.classList.add('visible');
-      return;
-    }
-    const fotos = [...document.getElementById('np-fotos').files];
-    const errorFotos = validarFotos(fotos, 3);
-    if (errorFotos) {
-      errEl.textContent = errorFotos;
-      errEl.classList.add('visible');
-      return;
-    }
-
-    const btn = document.getElementById('np-submit');
-    btn.disabled = true;
-    try {
-      const nuevaAntiguedad = await Api.registrarAntiguedad({
-        tipoMueble,
-        estiloMueble: document.getElementById('np-estilo').value || null,
-        materialMueble: document.getElementById('np-material').value || null,
-        descripcionDaniosAntiguedad: document.getElementById('np-danios').value || null,
-        procedenciaMueble: document.getElementById('np-procedencia').value || null,
-        altoCmAntiguedad: document.getElementById('np-alto').value || null,
-        anchoCmAntiguedad: document.getElementById('np-ancho').value || null,
-        profundidadCmAntiguedad: document.getElementById('np-profundidad').value || null,
-        pesoKgAntiguedad: document.getElementById('np-peso').value || null,
-      }, fotos);
-      Modal.close('modal-nueva-pieza');
+  const capturaAntiguedad = CapturaAntiguedad.iniciar({
+    confirmada: async () => {
       Toast.show('Pieza registrada. Ya puedes buscar un restaurador.', 'success');
-      await cargarMisPiezas();
-      if (!misPiezas.some(p => p.antiguedadId === nuevaAntiguedad.antiguedadId)) {
-        Toast.show('La antigüedad se registró, pero no apareció en la lista. Actualiza la página y revisa la sesión.', 'error');
-      }
-      showSection('mis-piezas');
-    } catch (err) {
-      errEl.textContent = err.message;
-      errEl.classList.add('visible');
-    } finally {
-      btn.disabled = false;
+      await cargarMisPiezas(); showSection('mis-piezas');
     }
-  }
+  });
+  function openNuevaPiezaModal() { capturaAntiguedad.abrir(); }
+  function registrarNuevaPieza() { return capturaAntiguedad.guardar(); }
 
   // ── VER DETALLE DE PIEZA ────────────────────────────────────────
+  let solicitudDetallePieza = 0;
   async function abrirDetallePieza(antiguedadId) {
+    const solicitud = ++solicitudDetallePieza;
     const cont = document.getElementById('detalle-pieza-content');
     cont.innerHTML = '<p style="color:var(--ink2)">Cargando...</p>';
     Modal.open('modal-detalle-pieza');
     try {
       const a = await Api.detalleAntiguedad(antiguedadId);
+      if (solicitud !== solicitudDetallePieza) return;
       const info = estadoAntiguedadInfo(a.estadoActualAntiguedad);
       const fotos = a.fotosEstadoInicial || [];
       const dim = a.dimension;
@@ -497,68 +547,59 @@
           <div>
             ${fotos.length ? `
               <div class="modal-gallery" style="margin-bottom:16px">
-                ${fotos.map(f => `<img data-lightbox src="${f}" alt="Foto de la pieza">`).join('')}
+                ${fotos.map(f => `<img data-lightbox src="${Utils.escapeHtml(f)}" alt="Foto de la pieza">`).join('')}
               </div>
             ` : `<p style="color:var(--ink2);margin-bottom:16px">Todavía no registraste fotos de esta pieza.</p>`}
           </div>
           <div>
             <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
-              <div class="meta-item"><div class="meta-label">Estilo</div><div class="meta-value">${estiloMuebleLabel(a.estiloMueble) || '—'}</div></div>
-              <div class="meta-item"><div class="meta-label">Material</div><div class="meta-value">${materialMuebleLabel(a.materialMueble) || '—'}</div></div>
-              <div class="meta-item"><div class="meta-label">Restaurador</div><div class="meta-value">${a.nombreCompletoRestaurador || 'Sin asignar'}</div></div>
+              <div class="meta-item"><div class="meta-label">Estilo</div><div class="meta-value">${Utils.escapeHtml(a.estiloMueble === 'OTRO' ? a.estiloOtro || 'Otro' : estiloMuebleLabel(a.estiloMueble) || '—')}</div></div>
+              <div class="meta-item"><div class="meta-label">Material</div><div class="meta-value">${Utils.escapeHtml(a.materialMueble === 'OTRO' ? a.materialOtro || 'Otro' : materialMuebleLabel(a.materialMueble) || '—')}</div></div>
+              <div class="meta-item"><div class="meta-label">Restaurador</div><div class="meta-value">${Utils.escapeHtml(a.nombreCompletoRestaurador || 'Sin asignar')}</div></div>
               <div class="meta-item"><div class="meta-label">Dimensiones</div><div class="meta-value">${dim ? `${dim.altoCm ?? '—'} × ${dim.anchoCm ?? '—'} × ${dim.profundidadCm ?? '—'} cm` : 'No registradas'}</div></div>
             </div>
-            ${a.descripcionDaniosAntiguedad ? `<p><strong>Daños:</strong> ${a.descripcionDaniosAntiguedad}</p>` : ''}
-            ${a.procedenciaMueble ? `<p style="margin-top:8px"><strong>Procedencia:</strong> ${a.procedenciaMueble}</p>` : ''}
+            ${a.descripcionDaniosAntiguedad ? `<p><strong>Daños:</strong> ${Utils.escapeHtml(a.descripcionDaniosAntiguedad)}</p>` : ''}
+            ${a.procedenciaMueble ? `<p style="margin-top:8px"><strong>Procedencia:</strong> ${Utils.escapeHtml(a.procedenciaMueble)}</p>` : ''}
           </div>
         </div>
       `;
+      Utils.mostrarFotosFinales(cont, a.fotosEstadoFinal);
+      PrecioCatalogo.mostrar(cont, a);
+      CapturaAntiguedad.mostrarUbicacion(cont, a.ubicacion);
+      const recoleccion = a.recoleccion;
+      if (recoleccion) {
+        Utils.mostrarGaleria(cont, recoleccion.fotos, `Evidencias de recolección · Intento ${recoleccion.numeroIntento}`);
+        const acuse = document.createElement('p');
+        acuse.textContent = recoleccion.entregaConfirmadaEn
+          ? `Confirmaste la entrega al transportista el ${new Date(recoleccion.entregaConfirmadaEn).toLocaleString('es-MX')}.`
+          : 'Esta recolección todavía no tiene una confirmación tuya registrada.';
+        cont.append(acuse);
+      }
+      const entrega = a.entregaPropietario;
+      if (entrega) {
+        const horario = document.createElement('p');
+        horario.textContent = `Entrega solicitada para ${entrega.fecha}, de ${entrega.horaInicio} a ${entrega.horaFin}. ${entrega.transportistaAsignado ? 'Transportista asignado.' : 'Pendiente de asignación.'} Resultado: ${entrega.resultado}.`;
+        cont.append(horario);
+      }
     } catch (err) {
-      cont.innerHTML = `<p style="color:var(--error)">${err.message}</p>`;
+      if (solicitud !== solicitudDetallePieza) return;
+      cont.replaceChildren();
+      const error = document.createElement('p'); error.style.color = 'var(--error)'; error.textContent = err.message;
+      cont.append(error);
     }
   }
 
   // ── BUSCAR / SELECCIONAR RESTAURADOR ───────────────────────────
-  let antiguedadParaRestaurador = null;
-
-  async function abrirBuscarRestauradores(antiguedadId) {
-    antiguedadParaRestaurador = antiguedadId;
-    const cont = document.getElementById('restauradores-list');
-    cont.innerHTML = '<p style="color:var(--ink2)">Cargando restauradores disponibles...</p>';
-    Modal.open('modal-restauradores');
-    try {
-      const page = await Api.buscarRestauradores();
-      const restauradores = page.content || [];
-      if (!restauradores.length) {
-        cont.innerHTML = '<p style="color:var(--ink2)">No hay restauradores disponibles en este momento.</p>';
-        return;
-      }
-      cont.innerHTML = restauradores.map(r => `
-        <div class="request-card">
-          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
-            <div>
-              <h4 style="font-family:'Playfair Display',serif">${r.especialidadRestaurador}</h4>
-              <p style="font-size:1rem;color:var(--ink2)">${r.anosExperienciaRestaurador} años de experiencia</p>
-              <p style="font-size:1rem;color:var(--ink2);margin-top:6px">${r.descripcionBioRestaurador || ''}</p>
-            </div>
-            <button class="btn btn-primary btn-sm" onclick="seleccionarRestauradorActual('${r.restauradorId}')">Seleccionar</button>
-          </div>
-        </div>
-      `).join('');
-    } catch (err) {
-      cont.innerHTML = `<p style="color:var(--error)">${err.message}</p>`;
-    }
-  }
-
-  async function seleccionarRestauradorActual(restauradorId) {
-    try {
-      await Api.seleccionarRestaurador(antiguedadParaRestaurador, restauradorId);
+  const busquedaRestauradores = BusquedaRestauradores.iniciar({
+    seleccionar: async (antiguedadId, restauradorId) => {
+      await Api.seleccionarRestaurador(antiguedadId, restauradorId);
       Modal.close('modal-restauradores');
       Toast.show('Restaurador seleccionado. Tu pieza está en evaluación.', 'success');
       await cargarMisPiezas();
-    } catch (err) {
-      Toast.show(err.message, 'error');
     }
+  });
+  function abrirBuscarRestauradores(antiguedadId) {
+    return busquedaRestauradores.abrir(antiguedadId);
   }
 
   // ── COTIZACIÓN ──────────────────────────────────────────────────
@@ -643,9 +684,131 @@
   }
 
   // ── PUBLICAR EN CATÁLOGO ──────────────────────────────────────────
+  let trasladoParaAcuse = null;
+  let consultaAcuse = 0;
+  async function abrirAcuseRecoleccion(antiguedadId) {
+    const consultaActual = ++consultaAcuse;
+    const cont = document.getElementById('acuse-recoleccion-fotos');
+    const error = document.getElementById('acuse-recoleccion-error');
+    const btn = document.getElementById('acuse-recoleccion-submit');
+    trasladoParaAcuse = null;
+    cont.textContent = 'Cargando evidencias...';
+    error.textContent = '';
+    document.getElementById('acuse-recoleccion-entregada').checked = false;
+    btn.disabled = true;
+    Modal.open('modal-acuse-recoleccion');
+    try {
+      const detalle = await Api.detalleAntiguedad(antiguedadId);
+      if (consultaActual !== consultaAcuse) return;
+      const recoleccion = detalle.recoleccion;
+      cont.replaceChildren();
+      if (!recoleccion) { error.textContent = 'No se encontró el intento de recolección.'; return; }
+      Utils.mostrarGaleria(cont, recoleccion.fotos, `Recolección · Intento ${recoleccion.numeroIntento}`);
+      if (recoleccion.entregaConfirmadaEn) { error.textContent = 'Ya confirmaste esta entrega al transportista.'; return; }
+      if (detalle.estadoActualAntiguedad !== 'EN_RECOLECCION' || recoleccion.resultado !== 'PENDIENTE'
+          || !recoleccion.salidaConfirmadaEn || recoleccion.fotos.length < 4) {
+        error.textContent = 'El transportista debe registrar la recolección con al menos cuatro fotografías.';
+        return;
+      }
+      trasladoParaAcuse = recoleccion.trasladoId;
+      btn.disabled = false;
+    } catch (err) { if (consultaActual === consultaAcuse) error.textContent = err.message; }
+  }
+
+  async function confirmarAcuseRecoleccion() {
+    const trasladoId = trasladoParaAcuse;
+    const btn = document.getElementById('acuse-recoleccion-submit');
+    const error = document.getElementById('acuse-recoleccion-error');
+    if (!trasladoId || !document.getElementById('acuse-recoleccion-entregada').checked) {
+      error.textContent = 'Confirma que entregaste tu antigüedad al transportista y revisaste las fotografías.';
+      return;
+    }
+    btn.disabled = true;
+    try {
+      await Api.confirmarEntregaRecoleccion(trasladoId);
+      Modal.close('modal-acuse-recoleccion');
+      Toast.show('Entrega al transportista confirmada. Tu acuse quedó registrado.', 'success');
+      await cargarMisPiezas();
+    } catch (err) { error.textContent = err.message; btn.disabled = false; }
+  }
+
+  let antiguedadParaEntrega = null;
+  async function abrirSolicitudEntrega(id) {
+    antiguedadParaEntrega = id;
+    const errEl = document.getElementById('se-error');
+    errEl.classList.remove('visible');
+    ['se-fecha', 'se-inicio', 'se-fin'].forEach(campo => document.getElementById(campo).value = '');
+    Modal.open('modal-solicitud-entrega');
+    document.getElementById('se-submit').disabled = true;
+    try {
+      const [detalle, domicilio] = await Promise.all([Api.detalleAntiguedad(id), Api.obtenerMiDomicilio()]);
+      if (antiguedadParaEntrega !== id) return;
+      document.getElementById('se-domicilio').value = domicilio.direccionTextoUsuario || '';
+      const entrega = detalle.entregaPropietario;
+      if (entrega?.resultado === 'PENDIENTE') {
+        document.getElementById('se-fecha').value = entrega.fecha;
+        document.getElementById('se-inicio').value = entrega.horaInicio;
+        document.getElementById('se-fin').value = entrega.horaFin;
+      }
+      document.getElementById('se-submit').disabled = false;
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.classList.add('visible');
+    }
+  }
+
+  async function solicitarEntregaActual() {
+    const antiguedadId = antiguedadParaEntrega;
+    const btn = document.getElementById('se-submit');
+    const errEl = document.getElementById('se-error');
+    const fechaAcordadaTraslado = document.getElementById('se-fecha').value;
+    const direccion = document.getElementById('se-domicilio').value.trim();
+    const horaInicioAcordadaTraslado = document.getElementById('se-inicio').value;
+    const horaFinAcordadaTraslado = document.getElementById('se-fin').value;
+    if (!direccion || !fechaAcordadaTraslado || !horaInicioAcordadaTraslado || !horaFinAcordadaTraslado
+        || horaInicioAcordadaTraslado >= horaFinAcordadaTraslado) {
+      errEl.textContent = 'Completa tu domicilio, la fecha y un horario con la hora final posterior a la inicial.';
+      errEl.classList.add('visible');
+      return;
+    }
+    btn.disabled = true;
+    try {
+      await Api.actualizarMiDomicilio(direccion);
+      await Api.solicitarEntregaPropietario(antiguedadId,
+        {fechaAcordadaTraslado, horaInicioAcordadaTraslado, horaFinAcordadaTraslado});
+      Modal.close('modal-solicitud-entrega');
+      Toast.show('Horario de entrega registrado. Se asignará un transportista a tu solicitud.', 'success');
+      await cargarMisPiezas();
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.classList.add('visible');
+    } finally { btn.disabled = false; }
+  }
+
+  async function decisionTaller(accion, id) {
+    try {
+      await Api.post('/api/propietario/' + accion + '/' + id);
+      await cargarMisPiezas();
+    } catch (err) { Toast.show(err.message, 'error'); }
+  }
+
+  async function confirmarRecepcionRestaurada(id, recogida = false) {
+    if (!confirm('Al confirmar que recibiste tu pieza autorizas el pago al restaurador. Esta decisión es definitiva.')) return;
+    try {
+      const accion = recogida ? 'confirmarRecogidaPersonal' : 'conservarRestauracion';
+      await Api.post('/api/propietario/' + accion + '/' + id);
+      Toast.show('Recepción confirmada.', 'success');
+      await cargarMisPiezas();
+    } catch (err) {
+      Toast.show(err.message, 'error');
+    }
+  }
+
   let antiguedadParaCatalogo = null;
 
-  function abrirPublicarCatalogo(antiguedadId) {
+  function abrirPublicarCatalogo(antiguedadId, taller = false) {
+    document.getElementById('pub-taller').hidden = !taller;
+    document.getElementById('pub-direccion').value = '';
     antiguedadParaCatalogo = antiguedadId;
     document.getElementById('pub-precio').value = '';
     document.getElementById('pub-error').classList.remove('visible');
@@ -661,7 +824,8 @@
       return;
     }
     try {
-      await Api.publicarEnCatalogo(antiguedadParaCatalogo, Number(precio));
+      await Api.publicarEnCatalogo(antiguedadParaCatalogo, Number(precio),
+        document.getElementById('pub-taller').hidden ? null : document.getElementById('pub-direccion').value);
       Modal.close('modal-publicar-catalogo');
       Toast.show('¡Pieza publicada en el catálogo!', 'success');
       await cargarMisPiezas();
@@ -672,6 +836,9 @@
   }
 
   cargarMisPiezas();
+  setInterval(() => {
+    if (!document.hidden) cargarMisPiezas();
+  }, 60000);
   // MJRENEW-STRIPE: la redirección de Stripe NO confirma el pago.
   const resultadoPago = new URLSearchParams(window.location.search).get('pago');
   if (resultadoPago === 'exitoso') {
@@ -680,5 +847,6 @@
     Toast.show('No se completó el pago. Puedes retomarlo desde la cotización.', 'info', 6000);
   }
 </script>
+<script th:src="@{/js/cobros.js}"></script>
 </body>
 </html>

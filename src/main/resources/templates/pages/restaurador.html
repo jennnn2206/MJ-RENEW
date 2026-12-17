@@ -35,9 +35,15 @@
   </aside>
 
   <main class="dashboard-main">
+    <div th:replace="~{fragmentos/bandeja-notificaciones :: bandeja-notificaciones}"></div>
 
     <!-- INICIO -->
     <div id="section-inicio" class="dash-section">
+      <details class="card" data-cobros="restaurador" ontoggle="if (this.open) cargarCobros(this)">
+        <summary>Mis cobros</summary>
+        <button class="btn btn-ghost btn-sm" onclick="configurarCobros(this)">Configurar cuenta de cobros en Stripe</button>
+        <div data-movimientos aria-live="polite"></div>
+      </details>
       <div style="margin-bottom:28px">
         <h2 id="welcome-title" style="font-size:1.8rem"></h2>
         <p style="color:var(--ink2)">Tienes <strong id="req-count">0</strong> solicitud(es) nueva(s) esperando tu respuesta.</p>
@@ -99,9 +105,11 @@
 <script th:src="@{/js/api.js}"></script>
 <script th:src="@{/js/utilidades.js}"></script>
 <script th:src="@{/js/notificaciones.js}"></script>
+<script th:src="@{/js/bandeja-notificaciones.js}"></script>
 <script th:src="@{/js/modal.js}"></script>
 <script th:src="@{/js/lightbox.js}"></script>
 <script th:src="@{/js/app.js}"></script>
+<script th:src="@{/js/perfil-restaurador-editor.js}"></script>
 <script>
   const user = Auth.requireAuth('/login', 'restaurador');
   if (user) {
@@ -205,11 +213,13 @@
       cont.innerHTML = `<div class="modal-grid">
         <div>
           <p><strong>${tipoMuebleLabel(a.tipoMueble)}</strong></p>
-          <p><strong>Daños:</strong> ${a.descripcionDaniosAntiguedad || 'Sin descripción'}</p>
-          <p><strong>Procedencia:</strong> ${a.procedenciaMueble || 'Sin información'}</p>
+          <p><strong>Material:</strong> ${Utils.escapeHtml(a.materialMueble === 'OTRO' ? a.materialOtro || 'Otro' : materialMuebleLabel(a.materialMueble) || 'Sin información')}</p>
+          <p><strong>Estilo:</strong> ${Utils.escapeHtml(a.estiloMueble === 'OTRO' ? a.estiloOtro || 'Otro' : estiloMuebleLabel(a.estiloMueble) || 'Sin información')}</p>
+          <p><strong>Daños:</strong> ${Utils.escapeHtml(a.descripcionDaniosAntiguedad || 'Sin descripción')}</p>
+          <p><strong>Procedencia:</strong> ${Utils.escapeHtml(a.procedenciaMueble || 'Sin información')}</p>
         </div>
         <div>
-          ${fotos.length ? `<div class="modal-gallery">${fotos.map(url => `<img data-lightbox src="${url}" alt="Evidencia inicial">`).join('')}</div>`
+          ${fotos.length ? `<div class="modal-gallery">${fotos.map(url => `<img data-lightbox src="${Utils.escapeHtml(url)}" alt="Evidencia inicial">`).join('')}</div>`
                 : '<p style="color:var(--error)">Sin suficientes fotografías para evaluar (mínimo 3). Contacta al propietario antes de confirmar.</p>'}
         </div>
       </div>`;
@@ -344,10 +354,12 @@
     let acciones = '';
     if (a.estadoActualAntiguedad === 'RECIBIDO_EN_TALLER') {
       acciones = `<button class="btn btn-primary btn-sm" onclick="accionIniciarRestauracion()">Iniciar restauración</button>`;
+    } else if (a.estadoActualAntiguedad === 'RESTAURACION_LISTA' && (a.fotosEstadoFinal || []).length < 4) {
+      acciones = `<button class="btn btn-primary btn-sm" onclick="abrirCierreRestauracion()">Completar fotografías finales</button>`;
     } else if (a.estadoActualAntiguedad === 'EN_RESTAURACION' || a.estadoActualAntiguedad === 'AVANCE_PUBLICADO') {
       acciones = `
         <button class="btn btn-primary btn-sm" onclick="Modal.open('modal-progress')">Publicar avance</button>
-        <button class="btn btn-sm btn-success" onclick="accionMarcarLista()">Marcar restauración lista</button>
+        <button class="btn btn-sm btn-success" onclick="abrirCierreRestauracion()">Marcar restauración lista</button>
       `;
     } else {
       acciones = `<p style="color:var(--ink2);font-size:1rem">No hay acciones de restauración disponibles para el estado actual.</p>`;
@@ -365,6 +377,7 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap">${acciones}</div>
       </div>
     `;
+    Utils.mostrarFotosFinales(document.getElementById('gestion-content'), a.fotosEstadoFinal);
   }
 
   async function accionIniciarRestauracion() {
@@ -379,6 +392,7 @@
 
   const TIPOS_FOTO_PERMITIDOS = ['image/jpeg', 'image/png', 'image/webp'];
   const TAMANO_MAX_FOTO_BYTES = 5 * 1024 * 1024;
+  const TAMANO_MAX_FOTO_FINAL_BYTES = 10 * 1024 * 1024;
 
   async function saveProgress() {
     const desc = document.getElementById('p-desc').value;
@@ -399,82 +413,74 @@
     }
   }
 
+  let antiguedadParaCierre = null;
+
+  function abrirCierreRestauracion() {
+    antiguedadParaCierre = antiguedadGestion.antiguedadId;
+    document.getElementById('cierre-fotos').value = '';
+    document.getElementById('cierre-error').classList.remove('visible');
+    Modal.open('modal-cierre-restauracion');
+  }
+
   async function accionMarcarLista() {
+    const fotos = Array.from(document.getElementById('cierre-fotos').files);
+    const errEl = document.getElementById('cierre-error');
+    const btn = document.getElementById('cierre-submit');
+    errEl.classList.remove('visible');
+    if (fotos.length < 4 || fotos.some(f => !TIPOS_FOTO_PERMITIDOS.includes(f.type) || f.size === 0 || f.size > TAMANO_MAX_FOTO_FINAL_BYTES)) {
+      errEl.textContent = 'Selecciona al menos 4 imágenes JPG, PNG o WEBP válidas, de hasta 10 MB cada una.';
+      errEl.classList.add('visible');
+      return;
+    }
+    if (fotos.reduce((total, foto) => total + foto.size, 0) >= 50 * 1024 * 1024) {
+      errEl.textContent = 'El envío completo debe pesar menos de 50 MB.';
+      errEl.classList.add('visible');
+      return;
+    }
+    btn.disabled = true;
     try {
-      await Api.marcarRestauracionLista(antiguedadGestion.antiguedadId);
-      Toast.show('Restauración marcada como lista', 'success');
-      buscarAntiguedadGestion();
+      await Api.marcarRestauracionLista(antiguedadParaCierre, fotos);
+      Modal.close('modal-cierre-restauracion');
+      Toast.show('Restauración terminada. Las fotografías finales ya están disponibles para el propietario.', 'success');
+      await buscarAntiguedadGestion();
+      await cargarGestionAsignada();
     } catch (err) {
-      Toast.show(err.message, 'error');
+      errEl.textContent = err.message;
+      errEl.classList.add('visible');
+    } finally {
+      btn.disabled = false;
     }
   }
 
   // ── MI PERFIL ──────────────────────────────────────────────────
-  async function cargarPerfil() {
+  async function cargarDireccionTaller() {
+    const error = document.getElementById('taller-error');
+    error.classList.remove('visible');
     try {
-      const p = await Api.obtenerPerfilRestaurador();
-      document.getElementById('perfil-especialidad').value = p.especialidadRestaurador || '';
-      document.getElementById('perfil-experiencia').value = p.anosExperienciaRestaurador || '';
-      document.getElementById('perfil-bio').value = p.descripcionBioRestaurador || '';
-      document.getElementById('perfil-disponibilidad').value = p.disponibilidadRestaurador || 'NO_DISPONIBLE';
-      document.getElementById('stat-disponibilidad').textContent = p.disponibilidadRestaurador === 'DISPONIBLE' ? 'Disponible' : 'No disponible';
-      const aprobado = !!p.aprobadoPorAdminRestaurador;
-      document.getElementById('perfil-aprobado-badge').textContent = aprobado ? 'Verificado' : 'Pendiente de aprobación';
-      document.getElementById('perfil-aprobado-badge').className = 'badge ' + (aprobado ? 'badge-gold' : 'badge-orange');
-      document.getElementById('perfil-aprobado-texto').textContent = aprobado ? 'Aprobado' : 'Pendiente';
-      document.getElementById('stat-aprobado').textContent = aprobado ? 'Aprobado' : 'Pendiente';
-      document.getElementById('perfil-actualizado').textContent = p.actualizadoEn ? new Date(p.actualizadoEn).toLocaleString('es-MX') : '—';
-    } catch (err) {
-      if (err.status !== 404) {
-        Toast.show('Error consultando perfil: ' + err.message, 'error');
-        document.getElementById('perfil-aprobado-badge').textContent = 'Error de consulta';
-        return;
-      }
-      // 404: el restaurador autenticado aún no completó su perfil.
-      document.getElementById('perfil-aprobado-badge').textContent = 'Completa tu perfil';
-      document.getElementById('perfil-aprobado-badge').className = 'badge badge-gray';
-      document.getElementById('stat-disponibilidad').textContent = '—';
-      document.getElementById('stat-aprobado').textContent = 'Sin perfil';
-    }
+      const domicilio = await Api.obtenerMiDomicilio();
+      document.getElementById('taller-direccion').value = domicilio.direccionTextoUsuario || '';
+    } catch (err) { error.textContent = err.message; error.classList.add('visible'); }
   }
 
-  async function guardarPerfilRestaurador() {
-    const especialidad = document.getElementById('perfil-especialidad').value.trim();
-    const experiencia = document.getElementById('perfil-experiencia').value;
-    const errEl = document.getElementById('perfil-error');
-    if (!especialidad || !experiencia) {
-      errEl.textContent = 'Completa especialidad y años de experiencia.';
-      errEl.classList.add('visible');
-      return;
-    }
+  async function guardarDireccionTaller(boton) {
+    const error = document.getElementById('taller-error');
+    error.classList.remove('visible');
+    boton.disabled = true;
     try {
-      await Api.actualizarPerfilRestaurador({
-        especialidadRestaurador: especialidad,
-        anosExperienciaRestaurador: Number(experiencia),
-        descripcionBioRestaurador: document.getElementById('perfil-bio').value,
-      });
-      errEl.classList.remove('visible');
-      Toast.show('Perfil actualizado correctamente', 'success');
-      cargarPerfil();
-    } catch (err) {
-      errEl.textContent = err.message;
-      errEl.classList.add('visible');
-    }
+      await Api.actualizarMiDomicilio(document.getElementById('taller-direccion').value.trim());
+      Toast.show('Dirección del taller guardada.', 'success');
+    } catch (err) { error.textContent = err.message; error.classList.add('visible'); }
+    finally { boton.disabled = false; }
   }
 
-  async function cambiarDisponibilidad() {
-    const val = document.getElementById('perfil-disponibilidad').value;
-    try {
-      await Api.actualizarDisponibilidadRestaurador(val);
-      Toast.show('Disponibilidad actualizada', 'success');
-      cargarPerfil();
-    } catch (err) {
-      Toast.show(err.message, 'error');
-    }
-  }
+  const editorPerfil = EditorPerfilRestaurador.iniciar();
+  async function cargarPerfil() { cargarDireccionTaller(); return editorPerfil.cargar(); }
+  async function guardarPerfilRestaurador() { return editorPerfil.guardar(); }
+  async function cambiarDisponibilidad() { return editorPerfil.disponibilidad(); }
 
   cargarSolicitudes();
   cargarGestionAsignada();
 </script>
+<script th:src="@{/js/cobros.js}"></script>
 </body>
 </html>

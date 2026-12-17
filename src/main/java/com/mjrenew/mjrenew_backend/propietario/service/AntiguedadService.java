@@ -5,7 +5,6 @@ import com.mjrenew.mjrenew_backend.catalogo.dto.UrlPagoStripeResponse;
 import com.mjrenew.mjrenew_backend.catalogo.entity.CatalogoAntiguedad;
 import com.mjrenew.mjrenew_backend.catalogo.mapper.CatalogoAntiguedadMapper;
 import com.mjrenew.mjrenew_backend.catalogo.repository.CatalogoAntiguedadRepository;
-import com.mjrenew.mjrenew_backend.nucleo.almacenamiento.AlmacenamientoService;
 import com.mjrenew.mjrenew_backend.nucleo.antiguedad.entity.Antiguedad;
 import com.mjrenew.mjrenew_backend.nucleo.antiguedad.repository.AntiguedadRepository;
 import com.mjrenew.mjrenew_backend.nucleo.enums.DisponibilidadRestaurador;
@@ -16,6 +15,11 @@ import com.mjrenew.mjrenew_backend.nucleo.enums.TipoFotografia;
 import com.mjrenew.mjrenew_backend.propietario.dto.AvisoIntentoFallidoResponse;
 import com.mjrenew.mjrenew_backend.transportista.entity.TrasladoAntiguedad;
 import com.mjrenew.mjrenew_backend.transportista.repository.TrasladoAntiguedadRepository;
+import com.mjrenew.mjrenew_backend.transportista.service.TrasladoAntiguedadService;
+import com.mjrenew.mjrenew_backend.nucleo.enums.TipoTraslado;
+import com.mjrenew.mjrenew_backend.propietario.dto.SolicitarEntregaPropietarioRequest;
+import com.mjrenew.mjrenew_backend.propietario.dto.EntregaPropietarioResponse;
+import com.mjrenew.mjrenew_backend.propietario.dto.RecoleccionPropietarioResponse;
 // MJRENEW-STRIPE: tipos propios del flujo bancario; no cadenas mágicas.
 import com.mjrenew.mjrenew_backend.nucleo.enums.EstadoTransaccion;
 import com.mjrenew.mjrenew_backend.nucleo.enums.FlujoTransaccion;
@@ -23,6 +27,7 @@ import com.mjrenew.mjrenew_backend.nucleo.enums.TipoTransaccion;
 import com.mjrenew.mjrenew_backend.nucleo.exception.SolicitudInvalidaException;
 import com.mjrenew.mjrenew_backend.transaccion.dto.StripeCheckoutSession;
 import com.mjrenew.mjrenew_backend.transaccion.entity.TransaccionBancaria;
+import com.mjrenew.mjrenew_backend.transaccion.service.LiberacionRestauradorService;
 import com.mjrenew.mjrenew_backend.transaccion.repository.TransaccionBancariaRepository;
 import com.mjrenew.mjrenew_backend.transaccion.service.StripeCheckoutService;
 import com.mjrenew.mjrenew_backend.nucleo.exception.RecursoNoEncontradoException;
@@ -52,8 +57,10 @@ import com.mjrenew.mjrenew_backend.restaurador.repository.PerfilRestauradorRepos
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.context.ApplicationEventPublisher;
+import com.mjrenew.mjrenew_backend.nucleo.notificacion.NotificacionRestauracionEmitida;
+import com.mjrenew.mjrenew_backend.nucleo.notificacion.TipoNotificacion;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -74,9 +81,13 @@ public class AntiguedadService {
     private final CatalogoAntiguedadMapper catalogoAntiguedadMapper;
     // MJRENEW-STRIPE: integración de pago real de restauración.
     private final TransaccionBancariaRepository transaccionRepository;
+    private final LiberacionRestauradorService liberaciones;
     private final StripeCheckoutService stripeCheckoutService;
-    private final AlmacenamientoService almacenamientoService;
     private final TrasladoAntiguedadRepository trasladoRepository;
+    private final TrasladoAntiguedadService traslados;
+    private final ApplicationEventPublisher eventos;
+    private final PrecioCatalogoService preciosCatalogo;
+    private final com.mjrenew.mjrenew_backend.nucleo.usuario.repository.UsuarioRepository usuariosCaptura;
 
     public AntiguedadService(
             AntiguedadRepository antiguedadRepository,
@@ -90,9 +101,13 @@ public class AntiguedadService {
             CatalogoAntiguedadRepository catalogoAntiguedadRepository,
             CatalogoAntiguedadMapper catalogoAntiguedadMapper,
             TransaccionBancariaRepository transaccionRepository,
+            LiberacionRestauradorService liberaciones,
             StripeCheckoutService stripeCheckoutService,
-            AlmacenamientoService almacenamientoService,
-            TrasladoAntiguedadRepository trasladoRepository
+            TrasladoAntiguedadRepository trasladoRepository,
+            TrasladoAntiguedadService traslados,
+            ApplicationEventPublisher eventos,
+            PrecioCatalogoService preciosCatalogo,
+            com.mjrenew.mjrenew_backend.nucleo.usuario.repository.UsuarioRepository usuariosCaptura
     ) {
         this.antiguedadRepository = antiguedadRepository;
         this.fotografiaRepository = fotografiaRepository;
@@ -105,93 +120,55 @@ public class AntiguedadService {
         this.catalogoAntiguedadRepository = catalogoAntiguedadRepository;
         this.catalogoAntiguedadMapper = catalogoAntiguedadMapper;
         this.transaccionRepository = transaccionRepository;
+        this.liberaciones = liberaciones;
         this.stripeCheckoutService = stripeCheckoutService;
-        this.almacenamientoService = almacenamientoService;
         this.trasladoRepository = trasladoRepository;
+        this.traslados = traslados;
+        this.eventos = eventos;
+        this.preciosCatalogo = preciosCatalogo;
+        this.usuariosCaptura = usuariosCaptura;
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Optional<AntiguedadDetalleResponse> buscarCapturaConfirmada(UUID propietarioId, UUID solicitud, String huella) {
+        return antiguedadRepository.findByPropietario_UsuariosIdAndSolicitudCapturaId(propietarioId, solicitud).map(a -> {
+            if (!huella.equals(a.getHuellaCaptura())) throw new CapturaReutilizadaException();
+            return construirDetalle(a);
+        });
     }
 
     @Transactional
-    public AntiguedadDetalleResponse crear(
-            AntiguedadCreateRequest request,
-            List<MultipartFile> fotos,
-            Usuario propietario
-    ) {
-
-        Antiguedad antiguedad =
-                antiguedadMapper.toEntity(request);
-
-        antiguedad.setPropietario(propietario);
-
-        antiguedad.setEstadoActualAntiguedad(
-                EstadoAntiguedad.PIEZA_CAPTURADA
-        );
-
-        antiguedad.setRegistradaEnAntiguedad(
-                OffsetDateTime.now()
-        );
-
-        Antiguedad guardada =
-                antiguedadRepository.save(antiguedad);
-
-        /*
-         * Dimensiones: las aporta el propietario aquí, al registrar la
-         * pieza (no el restaurador durante la evaluación visual). Solo
-         * se crea el registro si vino al menos un valor.
-         */
-        if (request.altoCmAntiguedad() != null
-                || request.anchoCmAntiguedad() != null
-                || request.profundidadCmAntiguedad() != null
-                || request.pesoKgAntiguedad() != null) {
-
-            Dimension dimension =
-                    antiguedadMapper.toDimension(request);
-
-            dimension.setAntiguedad(guardada);
-
-            dimension.setRegistradasEnDimensiones(
-                    OffsetDateTime.now()
-            );
-
-            dimensionRepository.save(dimension);
+    public AntiguedadDetalleResponse guardarCaptura(AntiguedadCreateRequest datos, UUID propietarioId,
+            com.mjrenew.mjrenew_backend.nucleo.ubicacion.UbicacionGeocodificada u, List<String> urls, String huella) {
+        Usuario propietario = usuariosCaptura.bloquearPorId(propietarioId)
+                .filter(p -> p.getTipoUsuario() == com.mjrenew.mjrenew_backend.nucleo.enums.TipoUsuario.PROPIETARIO
+                        && Boolean.TRUE.equals(p.getActivoUsuario()) && Boolean.TRUE.equals(p.getCorreoVerificadoUsuario()))
+                .orElseThrow(() -> new RecursoNoEncontradoException("No existe el propietario autenticado"));
+        var anterior = buscarCapturaConfirmada(propietarioId, datos.solicitudCapturaId(), huella);
+        if (anterior.isPresent()) return anterior.get();
+        if (urls == null || urls.size() < 3 || urls.size() > 10) throw new SolicitudInvalidaException("Faltan las fotografías de captura");
+        var ahora = OffsetDateTime.now(java.time.ZoneOffset.UTC).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        Antiguedad a = antiguedadMapper.toEntity(datos);
+        a.setPropietario(propietario); a.setEstadoActualAntiguedad(EstadoAntiguedad.PIEZA_CAPTURADA);
+        a.setRegistradaEnAntiguedad(ahora); a.setHuellaCaptura(huella);
+        a.setDireccionUbicacion(datos.direccionUbicacion().strip());
+        if (u != null) {
+            a.setDireccionValidada(u.direccionValidada()); a.setCiudadUbicacion(u.ciudad()); a.setEstadoUbicacion(u.estado());
+            a.setLatitudUbicacion(u.latitud().setScale(6, java.math.RoundingMode.HALF_UP));
+            a.setLongitudUbicacion(u.longitud().setScale(6, java.math.RoundingMode.HALF_UP));
+            a.setFuenteGeocodificacion(u.fuente()); a.setGeocodificadaEn(ahora);
         }
-
-        /*
-         * Fotos del estado inicial: llegan como archivos (multipart), se
-         * suben a almacenamiento (MinIO) y se guarda la URL resultante.
-         * RF-008 exige un mínimo de 3; se limita a 10 para no saturar el
-         * bucket con una sola pieza.
-         */
-        if (fotos == null || fotos.size() < 3) {
-
-            throw new SolicitudInvalidaException(
-                    "Agrega al menos 3 fotografías de la antigüedad"
-            );
+        antiguedadRepository.saveAndFlush(a);
+        if (datos.altoCmAntiguedad() != null || datos.anchoCmAntiguedad() != null
+                || datos.profundidadCmAntiguedad() != null || datos.pesoKgAntiguedad() != null) {
+            Dimension d = antiguedadMapper.toDimension(datos); d.setAntiguedad(a); d.setRegistradasEnDimensiones(ahora); dimensionRepository.save(d);
         }
-
-        if (fotos.size() > 10) {
-
-            throw new SolicitudInvalidaException(
-                    "No se pueden subir más de 10 fotografías"
-            );
+        for (int i = 0; i < urls.size(); i++) {
+            var f = new FotografiaAntiguedad(); f.setAntiguedad(a); f.setUrlAlmacenFotografia(urls.get(i));
+            f.setTipoFotografia(TipoFotografia.ESTADO_INICIAL); f.setSubidaEnFotografia(ahora.plusNanos(i * 1000L));
+            f.setAnguloCaptura(i == 0 ? "FRENTE" : i == 1 ? "LADO" : i == 2 ? "POSTERIOR" : "DETALLE"); fotografiaRepository.save(f);
         }
-
-        for (MultipartFile archivo : fotos) {
-
-            String url = almacenamientoService.subirArchivo(
-                    archivo,
-                    "fotos-iniciales"
-            );
-
-            FotografiaAntiguedad foto = new FotografiaAntiguedad();
-            foto.setAntiguedad(guardada);
-            foto.setTipoFotografia(TipoFotografia.ESTADO_INICIAL);
-            foto.setUrlAlmacenFotografia(url);
-            foto.setSubidaEnFotografia(OffsetDateTime.now());
-
-            fotografiaRepository.save(foto);
-        }
-
-        return construirDetalle(guardada);
+        fotografiaRepository.flush(); return construirDetalle(a);
     }
 
     @Transactional(readOnly = true)
@@ -241,10 +218,8 @@ public class AntiguedadService {
     ) {
 
         Antiguedad antiguedad =
-                buscarDelPropietarioOFallar(
-                        antiguedadId,
-                        propietarioId
-                );
+                antiguedadRepository.bloquearDelPropietario(antiguedadId, propietarioId)
+                        .orElseThrow(() -> new RecursoNoEncontradoException("No se encontró la antigüedad"));
 
         if (antiguedad.getEstadoActualAntiguedad()
                 != EstadoAntiguedad.PIEZA_CAPTURADA) {
@@ -263,10 +238,10 @@ public class AntiguedadService {
 
         PerfilRestaurador perfilRestaurador =
                 perfilRestauradorRepository
-                        .findByRestaurador_UsuariosIdAndDisponibilidadRestauradorAndAprobadoPorAdminRestauradorTrueAndRestaurador_ActivoUsuarioTrue(
-                                request.restauradorId(),
-                                DisponibilidadRestaurador.DISPONIBLE
-                        )
+                        .bloquearPorRestauradorId(request.restauradorId())
+                        .filter(perfil -> perfil.getDisponibilidadRestaurador() == DisponibilidadRestaurador.DISPONIBLE
+                                && Boolean.TRUE.equals(perfil.getAprobadoPorAdminRestaurador()) && perfil.tieneDatosPublicosCompletos()
+                                && Boolean.TRUE.equals(perfil.getRestaurador().getActivoUsuario()))
                         .orElseThrow(() ->
                                 new RecursoNoEncontradoException(
                                         "El restaurador seleccionado no está disponible"
@@ -280,6 +255,9 @@ public class AntiguedadService {
         antiguedad.setEstadoActualAntiguedad(
                 EstadoAntiguedad.EN_EVALUACION
         );
+
+        eventos.publishEvent(new NotificacionRestauracionEmitida(TipoNotificacion.ANTIGUEDAD_ASIGNADA,
+                antiguedadId, antiguedadId, antiguedad.getRestaurador().getUsuariosId()));
 
         return construirDetalle(antiguedad);
     }
@@ -456,18 +434,24 @@ public class AntiguedadService {
         return construirDetalle(antiguedad);
     }
 
+    public RecoleccionPropietarioResponse confirmarEntregaRecoleccion(UUID trasladoId, UUID propietarioId) {
+        return traslados.confirmarEntregaRecoleccion(trasladoId, propietarioId);
+    }
+
     @Transactional
-    public AntiguedadDetalleResponse solicitarDevolucionTaller(UUID antiguedadId, UUID propietarioId) {
-        Antiguedad antiguedad = bloquearDelPropietarioOFallar(antiguedadId, propietarioId);
-        validarEstado(antiguedad, EstadoAntiguedad.DECISION_EN_TALLER);
-        antiguedad.setEstadoActualAntiguedad(EstadoAntiguedad.SOLICITUD_DEVOLUCION_TALLER);
-        return construirDetalle(antiguedad);
+    public AntiguedadDetalleResponse solicitarDevolucionTaller(UUID antiguedadId, UUID propietarioId,
+            SolicitarEntregaPropietarioRequest request) {
+        if (request == null) throw new SolicitudInvalidaException("Selecciona la fecha y el horario de entrega");
+        traslados.solicitarEntregaPropietario(antiguedadId, propietarioId, request.fechaAcordadaTraslado(),
+                request.horaInicioAcordadaTraslado(), request.horaFinAcordadaTraslado());
+        return construirDetalle(buscarDelPropietarioOFallar(antiguedadId, propietarioId));
     }
 
     @Transactional
     public AntiguedadDetalleResponse confirmarRecogidaPersonal(UUID antiguedadId, UUID propietarioId) {
         Antiguedad antiguedad = bloquearDelPropietarioOFallar(antiguedadId, propietarioId);
         validarEstado(antiguedad, EstadoAntiguedad.DECISION_EN_TALLER);
+        liberaciones.registrarRecepcion(antiguedad);
         antiguedad.setEstadoActualAntiguedad(EstadoAntiguedad.DEVUELTA_DESDE_TALLER);
         return construirDetalle(antiguedad);
     }
@@ -476,6 +460,7 @@ public class AntiguedadService {
     public AntiguedadDetalleResponse conservarRestauracion(UUID antiguedadId, UUID propietarioId) {
         Antiguedad antiguedad = bloquearDelPropietarioOFallar(antiguedadId, propietarioId);
         validarEstado(antiguedad, EstadoAntiguedad.ENTREGADO_AL_PROPIETARIO);
+        liberaciones.registrarRecepcion(antiguedad);
         antiguedad.setEstadoActualAntiguedad(EstadoAntiguedad.RESTAURACION_COMPLETADA);
         return construirDetalle(antiguedad);
     }
@@ -490,9 +475,9 @@ public class AntiguedadService {
         Antiguedad antiguedad = bloquearDelPropietarioOFallar(antiguedadId, propietarioId);
         EstadoAntiguedad estado = antiguedad.getEstadoActualAntiguedad();
         if (estado != EstadoAntiguedad.DECISION_EN_TALLER
-                && estado != EstadoAntiguedad.ENTREGADO_AL_PROPIETARIO) {
+                && estado != EstadoAntiguedad.RESTAURACION_COMPLETADA) {
             throw new TransicionEstadoInvalidaException(
-                    "Solo se puede publicar desde la decisión en taller o después de la entrega al propietario");
+                    "Solo se puede publicar desde la decisión en taller o después de confirmar la recepción");
         }
 
         if (catalogoAntiguedadRepository
@@ -524,6 +509,10 @@ public class AntiguedadService {
         antiguedad.setEstadoActualAntiguedad(
                 EstadoAntiguedad.EN_CATALOGO
         );
+
+        // RF-027: la publicación y su confirmación al propietario se guardan en la misma transacción.
+        eventos.publishEvent(new NotificacionRestauracionEmitida(TipoNotificacion.ANTIGUEDAD_PUBLICADA_CATALOGO,
+                antiguedad.getAntiguedadesId(), guardado.getCatalogoAntiguedadId(), antiguedad.getPropietario().getUsuariosId()));
 
         return catalogoAntiguedadMapper.toResumen(
                 guardado,
@@ -608,8 +597,27 @@ public class AntiguedadService {
         return antiguedadMapper.toDetalle(
                 antiguedad,
                 dimension,
-                obtenerFotosEstadoInicial(antiguedad)
-        );
+                obtenerFotosEstadoInicial(antiguedad),
+                fotografiaRepository.findByAntiguedad_AntiguedadesIdAndTipoFotografiaOrderBySubidaEnFotografiaAsc(
+                        antiguedad.getAntiguedadesId(), TipoFotografia.ESTADO_FINAL)
+                        .stream().map(FotografiaAntiguedad::getUrlAlmacenFotografia).toList(),
+                trasladoRepository.findFirstByAntiguedad_AntiguedadesIdAndTipoTrasladoOrderByAgendadoEnTrasladoDesc(
+                                antiguedad.getAntiguedadesId(), TipoTraslado.ENTREGA_PROPIETARIO)
+                        .map(t -> new EntregaPropietarioResponse(t.getTrasladosAntiguedadId(), t.getFechaAcordadaTraslado(),
+                                t.getHoraInicioAcordadaTraslado(), t.getHoraFinAcordadaTraslado(),
+                                t.getResultadoTraslado(), t.getTransportista() != null)).orElse(null),
+                traslados.obtenerRecoleccionPropietario(antiguedad.getAntiguedadesId()),
+                preciosCatalogo.obtener(antiguedad)
+        ).conCapturaPrivada(antiguedad.getDireccionUbicacion() == null ? null :
+                new com.mjrenew.mjrenew_backend.propietario.dto.UbicacionAntiguedadResponse(
+                        antiguedad.getDireccionUbicacion(), antiguedad.getDireccionValidada(), antiguedad.getCiudadUbicacion(),
+                        antiguedad.getEstadoUbicacion(), antiguedad.getLatitudUbicacion(), antiguedad.getLongitudUbicacion(),
+                        antiguedad.getGeocodificadaEn(), antiguedad.getFuenteGeocodificacion(),
+                        antiguedad.getGeocodificadaEn() == null ? "PENDIENTE" : "VALIDADA"),
+                fotografiaRepository.findByAntiguedad_AntiguedadesIdAndTipoFotografiaOrderBySubidaEnFotografiaAsc(
+                        antiguedad.getAntiguedadesId(), TipoFotografia.ESTADO_INICIAL).stream()
+                        .map(f -> new com.mjrenew.mjrenew_backend.propietario.dto.FotografiaCapturaResponse(
+                                f.getFotografiasAntiguedadId(), f.getUrlAlmacenFotografia(), f.getAnguloCaptura())).toList());
     }
 
     private List<String> obtenerFotosEstadoInicial(Antiguedad antiguedad) {

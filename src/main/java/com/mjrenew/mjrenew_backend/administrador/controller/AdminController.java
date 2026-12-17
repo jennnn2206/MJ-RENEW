@@ -71,13 +71,43 @@ public class AdminController {
                 trasladoId, request.transportistaId()));
     }
 
+    @GetMapping("/obtenerRecolecciones")
+    public ResponseEntity<Page<TrasladoAntiguedadDetalleResponse>> obtenerRecolecciones(Pageable pageable) {
+        Pageable pagina = PageRequest.of(Math.max(0, pageable.getPageNumber()),
+                Math.max(1, Math.min(pageable.getPageSize(), 50)), Sort.by(Sort.Direction.DESC, "agendadoEnTraslado"));
+        return ResponseEntity.ok(trasladoService.obtenerRecolecciones(pagina));
+    }
+
+    @GetMapping("/obtenerEntregasPropietarioPendientesAsignacion")
+    public ResponseEntity<Page<TrasladoAntiguedadDetalleResponse>> obtenerEntregasPropietarioPendientesAsignacion(Pageable pageable) {
+        Pageable pagina = PageRequest.of(Math.max(0, pageable.getPageNumber()),
+                Math.max(1, Math.min(pageable.getPageSize(), 50)), Sort.by("agendadoEnTraslado"));
+        return ResponseEntity.ok(trasladoService.obtenerEntregasPropietarioPendientesAsignacion(pagina));
+    }
+
+    @PostMapping("/asignarTransportistaEntregaPropietario/{trasladoId}")
+    public ResponseEntity<TrasladoAntiguedadDetalleResponse> asignarTransportistaEntregaPropietario(
+            @PathVariable UUID trasladoId, @Valid @RequestBody AsignarTransportistaEntregaRequest request) {
+        return ResponseEntity.ok(trasladoService.asignarTransportistaEntregaPropietario(trasladoId, request.transportistaId()));
+    }
+
     @GetMapping("/obtenerRestauradoresPendientesAprobacion")
     public ResponseEntity<Page<PerfilRestauradorPublicoResponse>> obtenerRestauradoresPendientesAprobacion(Pageable pageable) {
         return ResponseEntity.ok(administradorService.obtenerRestauradoresPendientesAprobacion(pageable));
     }
 
     @PostMapping("/aprobarRestaurador/{restauradorId}")
-    public ResponseEntity<PerfilRestauradorCompletoResponse> aprobarRestaurador(@PathVariable UUID restauradorId) {
-        return ResponseEntity.ok(administradorService.aprobarRestaurador(restauradorId));
+    public ResponseEntity<PerfilRestauradorCompletoResponse> aprobarRestaurador(@PathVariable UUID restauradorId,
+            @RequestHeader(value = "If-Match", required = false) String revision) {
+        Long version = null;
+        if (revision != null) {
+            try {
+                if (!revision.matches("\"[0-9]+\"")) throw new NumberFormatException();
+                version = Long.valueOf(revision.substring(1, revision.length() - 1));
+            } catch (NumberFormatException ex) {
+                throw new com.mjrenew.mjrenew_backend.nucleo.exception.SolicitudInvalidaException("La versión de revisión no es válida");
+            }
+        }
+        return ResponseEntity.ok(administradorService.aprobarRestaurador(restauradorId, version));
     }
 }
