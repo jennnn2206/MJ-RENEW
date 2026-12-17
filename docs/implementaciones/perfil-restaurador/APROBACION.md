@@ -10,7 +10,7 @@ Hasta una nueva aprobación mediante `POST /api/administrador/aprobarRestaurador
 
 Reenviar exactamente los mismos tres valores conserva la aprobación y la fecha anterior. Cambiar únicamente la disponibilidad tampoco concede ni revoca la aprobación; reenviar la misma disponibilidad conserva la fecha. Un perfil nuevo continúa pendiente y no disponible. El formulario muestra que el guardado quedó pendiente de aprobación según la respuesta del servidor.
 
-Se usan los campos del DTO existente. Este avance no completa todo RF-006: nombre de taller, ciudad estructurada y portafolio siguen requiriendo trabajo. Tampoco implementa los filtros de especialidad y ciudad de RF-007, detectados durante esta revisión.
+Se usan los campos del DTO existente. Este avance no completa todo RF-006: nombre de taller, ciudad estructurada y portafolio siguen requiriendo trabajo. La búsqueda por especialidad y su paginación se añadieron posteriormente en [FILTROS.md](FILTROS.md); el filtro por ciudad de RF-007 sigue pendiente.
 
 ## Consistencia con Spring Boot
 

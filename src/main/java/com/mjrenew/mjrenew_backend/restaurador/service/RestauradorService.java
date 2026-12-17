@@ -26,12 +26,16 @@ import com.mjrenew.mjrenew_backend.restaurador.dto.PerfilRestauradorCompletoResp
 import com.mjrenew.mjrenew_backend.restaurador.dto.PerfilRestauradorPublicoResponse;
 import com.mjrenew.mjrenew_backend.restaurador.dto.PublicarAvanceRequest;
 import com.mjrenew.mjrenew_backend.restaurador.dto.RechazarEvaluacionRequest;
+import com.mjrenew.mjrenew_backend.restaurador.dto.RestauradorFiltrosRequest;
 import com.mjrenew.mjrenew_backend.restaurador.entity.AvanceRestauracion;
 import com.mjrenew.mjrenew_backend.restaurador.mapper.RestauradorMapper;
 import com.mjrenew.mjrenew_backend.restaurador.repository.AvanceRestauracionRepository;
 import com.mjrenew.mjrenew_backend.restaurador.repository.PerfilRestauradorRepository;
+import com.mjrenew.mjrenew_backend.restaurador.repository.PerfilRestauradorSpecifications;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -45,6 +49,7 @@ import com.mjrenew.mjrenew_backend.restaurador.repository.CotizacionRepository;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import com.mjrenew.mjrenew_backend.nucleo.notificacion.TipoNotificacion;
@@ -143,14 +148,20 @@ public class RestauradorService {
 
     @Transactional(readOnly = true)
     public Page<PerfilRestauradorPublicoResponse> buscarRestauradores(
+            RestauradorFiltrosRequest filtros,
             Pageable pageable
     ) {
-
-        return perfilRestauradorRepository
-                .findByDisponibilidadRestauradorAndAprobadoPorAdminRestauradorTrueAndRestaurador_ActivoUsuarioTrue(
-                        DisponibilidadRestaurador.DISPONIBLE,
-                        pageable
-                )
+        var permitidos = Set.of("especialidadRestaurador", "anosExperienciaRestaurador", "perfilesRestauradorId");
+        for (var criterio : pageable.getSort()) {
+            if (!permitidos.contains(criterio.getProperty())) {
+                throw new SolicitudInvalidaException("El criterio de orden de restauradores no es válido");
+            }
+        }
+        Sort orden = pageable.getSort().isSorted() ? pageable.getSort() : Sort.by("especialidadRestaurador");
+        if (orden.getOrderFor("perfilesRestauradorId") == null) orden = orden.and(Sort.by("perfilesRestauradorId"));
+        var pagina = PageRequest.of(pageable.isPaged() ? pageable.getPageNumber() : 0,
+                pageable.isPaged() ? Math.min(pageable.getPageSize(), 50) : 50, orden);
+        return perfilRestauradorRepository.findAll(PerfilRestauradorSpecifications.disponibles(filtros), pagina)
                 .map(restauradorMapper::toPerfilPublico);
     }
 

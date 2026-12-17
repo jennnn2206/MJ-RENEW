@@ -179,13 +179,37 @@
 </div>
 
 <!-- MODAL: Buscar restauradores -->
-<div class="modal-overlay" id="modal-restauradores">
+<div class="modal-overlay" id="modal-restauradores" role="dialog" aria-modal="true" aria-labelledby="restauradores-titulo" aria-hidden="true">
   <div class="modal-box">
     <div class="modal-header">
-      <h3 style="font-family:'Playfair Display',serif">Elige un restaurador</h3>
-      <button class="modal-close" onclick="Modal.close('modal-restauradores')">×</button>
+      <h3 id="restauradores-titulo" style="font-family:'Playfair Display',serif">Elige un restaurador</h3>
+      <button id="restauradores-cerrar" class="modal-close" aria-label="Cerrar búsqueda de restauradores" onclick="Modal.close('modal-restauradores')">×</button>
     </div>
-    <div id="restauradores-list" class="modal-list"></div>
+    <form id="restauradores-filtros">
+      <div class="form-group">
+        <label class="form-label" for="restaurador-especialidad">Especialidad</label>
+        <input id="restaurador-especialidad" class="form-control" type="search" maxlength="150" placeholder="Ej. madera o tapicería">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="restaurador-orden">Ordenar restauradores</label>
+        <select id="restaurador-orden" class="form-control">
+          <option value="especialidadRestaurador,asc">Especialidad (A–Z)</option>
+          <option value="anosExperienciaRestaurador,desc">Mayor experiencia</option>
+          <option value="anosExperienciaRestaurador,asc">Menor experiencia</option>
+        </select>
+      </div>
+      <button class="btn btn-primary btn-sm" type="submit">Buscar restauradores</button>
+      <button class="btn btn-sm" id="restauradores-limpiar" type="button">Limpiar búsqueda</button>
+    </form>
+    <p id="restauradores-estado" role="status" aria-live="polite"></p>
+    <p id="restauradores-error" role="alert" hidden></p>
+    <button id="restauradores-reintentar" class="btn btn-sm" type="button" hidden>Reintentar búsqueda</button>
+    <div id="restauradores-list" class="modal-list" aria-busy="false"></div>
+    <nav id="restauradores-paginacion" class="catalogo-paginacion" aria-label="Páginas de restauradores" hidden>
+      <button id="restauradores-anterior" class="btn btn-sm" type="button">Anterior</button>
+      <span id="restauradores-pagina"></span>
+      <button id="restauradores-siguiente" class="btn btn-sm" type="button">Siguiente</button>
+    </nav>
   </div>
 </div>
 
@@ -283,6 +307,7 @@
 <script th:src="@{/js/notificaciones.js}"></script>
 <script th:src="@{/js/bandeja-notificaciones.js}"></script>
 <script th:src="@{/js/modal.js}"></script>
+<script th:src="@{/js/restauradores-busqueda.js}"></script>
 <script th:src="@{/js/lightbox.js}"></script>
 <script th:src="@{/js/app.js}"></script>
 <script>
@@ -615,46 +640,16 @@
   }
 
   // ── BUSCAR / SELECCIONAR RESTAURADOR ───────────────────────────
-  let antiguedadParaRestaurador = null;
-
-  async function abrirBuscarRestauradores(antiguedadId) {
-    antiguedadParaRestaurador = antiguedadId;
-    const cont = document.getElementById('restauradores-list');
-    cont.innerHTML = '<p style="color:var(--ink2)">Cargando restauradores disponibles...</p>';
-    Modal.open('modal-restauradores');
-    try {
-      const page = await Api.buscarRestauradores();
-      const restauradores = page.content || [];
-      if (!restauradores.length) {
-        cont.innerHTML = '<p style="color:var(--ink2)">No hay restauradores disponibles en este momento.</p>';
-        return;
-      }
-      cont.innerHTML = restauradores.map(r => `
-        <div class="request-card">
-          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
-            <div>
-              <h4 style="font-family:'Playfair Display',serif">${r.especialidadRestaurador}</h4>
-              <p style="font-size:1rem;color:var(--ink2)">${r.anosExperienciaRestaurador} años de experiencia</p>
-              <p style="font-size:1rem;color:var(--ink2);margin-top:6px">${r.descripcionBioRestaurador || ''}</p>
-            </div>
-            <button class="btn btn-primary btn-sm" onclick="seleccionarRestauradorActual('${r.restauradorId}')">Seleccionar</button>
-          </div>
-        </div>
-      `).join('');
-    } catch (err) {
-      cont.innerHTML = `<p style="color:var(--error)">${err.message}</p>`;
-    }
-  }
-
-  async function seleccionarRestauradorActual(restauradorId) {
-    try {
-      await Api.seleccionarRestaurador(antiguedadParaRestaurador, restauradorId);
+  const busquedaRestauradores = BusquedaRestauradores.iniciar({
+    seleccionar: async (antiguedadId, restauradorId) => {
+      await Api.seleccionarRestaurador(antiguedadId, restauradorId);
       Modal.close('modal-restauradores');
       Toast.show('Restaurador seleccionado. Tu pieza está en evaluación.', 'success');
       await cargarMisPiezas();
-    } catch (err) {
-      Toast.show(err.message, 'error');
     }
+  });
+  function abrirBuscarRestauradores(antiguedadId) {
+    return busquedaRestauradores.abrir(antiguedadId);
   }
 
   // ── COTIZACIÓN ──────────────────────────────────────────────────

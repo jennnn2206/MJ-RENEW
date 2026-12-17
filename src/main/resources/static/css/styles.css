@@ -1639,6 +1639,8 @@ img[data-lightbox]:focus-visible {
 .panel-transportista .request-card-header > div { min-width: 0; }
 .panel-transportista .request-card h4 { overflow-wrap: anywhere; }
 .catalogo-paginacion { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+#modal-restauradores [hidden] { display: none; }
+#restauradores-list .request-card { overflow-wrap: anywhere; }
 @media (max-width: 768px) {
   .panel-transportista .dashboard-layout { grid-template-rows: auto 1fr; }
   .panel-transportista .transportista-perfil { display: none; }

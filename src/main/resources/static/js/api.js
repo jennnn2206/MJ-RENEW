@@ -61,8 +61,11 @@ const Api = {
         (fotos || []).forEach(archivo => form.append('fotos', archivo));
         return this.postForm('/api/propietario/registrarAntiguedad', form);
     },
-    buscarRestauradores(page = 0, size = 50) {
-        return this.get(`/api/propietario/buscarRestauradores?page=${page}&size=${size}`);
+    buscarRestauradores(page = 0, size = 50, filtros = {}) {
+        const params = new URLSearchParams({ page: String(page), size: String(size) });
+        if (filtros.especialidad?.trim()) params.set('especialidad', filtros.especialidad.trim());
+        if (filtros.sort) params.set('sort', filtros.sort);
+        return this.get(`/api/propietario/buscarRestauradores?${params}`);
     },
     seleccionarRestaurador(antiguedadId, restauradorId) {
         return this.post(`/api/propietario/seleccionarRestaurador/${antiguedadId}`, { restauradorId });

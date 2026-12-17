@@ -18,6 +18,7 @@ import com.mjrenew.mjrenew_backend.propietario.service.AntiguedadService;
 import com.mjrenew.mjrenew_backend.restaurador.dto.AvanceRestauracionResumenResponse;
 import com.mjrenew.mjrenew_backend.restaurador.dto.CotizacionResumenResponse;
 import com.mjrenew.mjrenew_backend.restaurador.dto.PerfilRestauradorPublicoResponse;
+import com.mjrenew.mjrenew_backend.restaurador.dto.RestauradorFiltrosRequest;
 import com.mjrenew.mjrenew_backend.restaurador.service.RestauradorService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
@@ -121,11 +122,13 @@ public class AntiguedadController {
     @PreAuthorize("hasRole('PROPIETARIO')")
     public ResponseEntity<Page<PerfilRestauradorPublicoResponse>>
     buscarRestauradores(
+            @Valid @ModelAttribute RestauradorFiltrosRequest filtros,
             Pageable pageable
     ) {
 
         return ResponseEntity.ok(
                 restauradorService.buscarRestauradores(
+                        filtros,
                         pageable
                 )
         );
