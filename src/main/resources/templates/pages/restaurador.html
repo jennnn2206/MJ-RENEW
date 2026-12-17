@@ -509,14 +509,16 @@
       return;
     }
     try {
-      await Api.actualizarPerfilRestaurador({
+      const perfil = await Api.actualizarPerfilRestaurador({
         especialidadRestaurador: especialidad,
         anosExperienciaRestaurador: Number(experiencia),
         descripcionBioRestaurador: document.getElementById('perfil-bio').value,
       });
       errEl.classList.remove('visible');
-      Toast.show('Perfil actualizado correctamente', 'success');
-      cargarPerfil();
+      Toast.show(perfil.aprobadoPorAdminRestaurador
+        ? 'Perfil guardado.'
+        : 'Perfil guardado. Queda pendiente de aprobación administrativa.', 'success');
+      await cargarPerfil();
     } catch (err) {
       errEl.textContent = err.message;
       errEl.classList.add('visible');

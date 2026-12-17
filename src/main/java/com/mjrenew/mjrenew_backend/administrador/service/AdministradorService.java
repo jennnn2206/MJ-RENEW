@@ -61,7 +61,7 @@ public class AdministradorService {
 
     @Transactional
     public PerfilRestauradorCompletoResponse aprobarRestaurador(UUID restauradorId) {
-        PerfilRestaurador perfil = perfilRestauradorRepository.findByRestaurador_UsuariosId(restauradorId)
+        PerfilRestaurador perfil = perfilRestauradorRepository.bloquearPorRestauradorId(restauradorId)
                 .orElseThrow(() -> new RecursoNoEncontradoException(
                         "No existe un perfil de restaurador para el usuario " + restauradorId));
 

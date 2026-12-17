@@ -44,6 +44,7 @@ import com.mjrenew.mjrenew_backend.restaurador.repository.CotizacionRepository;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import com.mjrenew.mjrenew_backend.nucleo.notificacion.TipoNotificacion;
@@ -587,26 +588,28 @@ public class RestauradorService {
 
         PerfilRestaurador perfil =
                 perfilRestauradorRepository
-                        .findByRestaurador_UsuariosId(
+                        .bloquearPorRestauradorId(
                                 restaurador.getUsuariosId()
                         )
                         .orElseGet(() -> {
-
-                            PerfilRestaurador nuevo =
-                                    new PerfilRestaurador();
-
-                            nuevo.setRestaurador(restaurador);
-
-                            nuevo.setAprobadoPorAdminRestaurador(
-                                    false
-                            );
-
-                            nuevo.setDisponibilidadRestaurador(
-                                    DisponibilidadRestaurador.NO_DISPONIBLE
-                            );
-
-                            return nuevo;
+                            // Solo el alta necesita bloquear al usuario: todavía no existe un perfil.
+                            Usuario usuarioActual = usuarioRepository.bloquearPorId(restaurador.getUsuariosId())
+                                    .orElseThrow(() -> new RecursoNoEncontradoException("No existe el restaurador autenticado"));
+                            // Otro primer guardado pudo terminar mientras esperábamos ese bloqueo.
+                            return perfilRestauradorRepository.bloquearPorRestauradorId(restaurador.getUsuariosId())
+                                    .orElseGet(() -> nuevoPerfilPendiente(usuarioActual));
                         });
+
+
+        boolean cambioPublico = !Objects.equals(perfil.getEspecialidadRestaurador(), request.especialidadRestaurador())
+                || !Objects.equals(perfil.getAnosExperienciaRestaurador(), request.anosExperienciaRestaurador())
+                || !Objects.equals(perfil.getDescripcionBioRestaurador(), request.descripcionBioRestaurador());
+        if (!cambioPublico) {
+            return restauradorMapper.toPerfilCompleto(perfil);
+        }
+
+        // RF-006: una aprobación anterior no autoriza publicar contenido nuevo.
+        perfil.setAprobadoPorAdminRestaurador(false);
 
         perfil.setEspecialidadRestaurador(
                 request.especialidadRestaurador()
@@ -630,6 +633,14 @@ public class RestauradorService {
         return restauradorMapper.toPerfilCompleto(guardado);
     }
 
+    private PerfilRestaurador nuevoPerfilPendiente(Usuario restaurador) {
+        PerfilRestaurador nuevo = new PerfilRestaurador();
+        nuevo.setRestaurador(restaurador);
+        nuevo.setAprobadoPorAdminRestaurador(false);
+        nuevo.setDisponibilidadRestaurador(DisponibilidadRestaurador.NO_DISPONIBLE);
+        return nuevo;
+    }
+
 
     /*
      * ============================================================
@@ -648,12 +659,16 @@ public class RestauradorService {
 
         PerfilRestaurador perfil =
                 perfilRestauradorRepository
-                        .findByRestaurador_UsuariosId(restauradorId)
+                        .bloquearPorRestauradorId(restauradorId)
                         .orElseThrow(
                                 () -> new RecursoNoEncontradoException(
                                         "Debes completar tu perfil de restaurador antes de actualizar tu disponibilidad"
                                 )
                         );
+
+        if (perfil.getDisponibilidadRestaurador() == request.disponibilidadRestaurador()) {
+            return restauradorMapper.toPerfilCompleto(perfil);
+        }
 
         perfil.setDisponibilidadRestaurador(
                 request.disponibilidadRestaurador()

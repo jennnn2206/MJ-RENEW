@@ -282,10 +282,10 @@ public class AntiguedadService {
 
         PerfilRestaurador perfilRestaurador =
                 perfilRestauradorRepository
-                        .findByRestaurador_UsuariosIdAndDisponibilidadRestauradorAndAprobadoPorAdminRestauradorTrueAndRestaurador_ActivoUsuarioTrue(
-                                request.restauradorId(),
-                                DisponibilidadRestaurador.DISPONIBLE
-                        )
+                        .bloquearPorRestauradorId(request.restauradorId())
+                        .filter(perfil -> perfil.getDisponibilidadRestaurador() == DisponibilidadRestaurador.DISPONIBLE
+                                && Boolean.TRUE.equals(perfil.getAprobadoPorAdminRestaurador())
+                                && Boolean.TRUE.equals(perfil.getRestaurador().getActivoUsuario()))
                         .orElseThrow(() ->
                                 new RecursoNoEncontradoException(
                                         "El restaurador seleccionado no está disponible"
