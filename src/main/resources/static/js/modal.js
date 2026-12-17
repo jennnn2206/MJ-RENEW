@@ -10,16 +10,13 @@ const Modal = {
     close(id) {
         const m = document.getElementById(id);
         if (m) {
+            if (!m.dispatchEvent(new Event('modal:cerrar', { cancelable: true }))) return;
             m.classList.remove('open');
             m.setAttribute('aria-hidden', 'true');
             document.body.style.overflow = document.querySelector('.modal-overlay.open') ? 'hidden' : '';
         }
     },
     closeAll() {
-        document.querySelectorAll('.modal-overlay.open').forEach(m => {
-            m.classList.remove('open');
-            m.setAttribute('aria-hidden', 'true');
-        });
-        document.body.style.overflow = '';
+        document.querySelectorAll('.modal-overlay.open').forEach(m => this.close(m.id));
     },
 };

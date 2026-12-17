@@ -129,13 +129,26 @@
             <select class="form-control" id="np-material"></select>
           </div>
         </div>
+        <div class="form-group" id="np-estilo-otro-grupo" hidden>
+          <label class="form-label" for="np-estilo-otro">Describe el otro estilo</label>
+          <input class="form-control" id="np-estilo-otro" maxlength="150">
+        </div>
+        <div class="form-group" id="np-material-otro-grupo" hidden>
+          <label class="form-label" for="np-material-otro">Describe el otro material</label>
+          <input class="form-control" id="np-material-otro" maxlength="150">
+        </div>
         <div class="form-group">
           <label class="form-label">¿Qué daños tiene?</label>
-          <textarea class="form-control" id="np-danios" rows="3" placeholder="Ej. Barniz desgastado, una pata floja..."></textarea>
+          <textarea class="form-control" id="np-danios" maxlength="1000" rows="3" placeholder="Ej. Barniz desgastado, una pata floja..."></textarea>
         </div>
         <div class="form-group">
           <label class="form-label">Procedencia / historia de la pieza</label>
-          <textarea class="form-control" id="np-procedencia" rows="3" placeholder="Ej. Heredada de mis abuelos..."></textarea>
+          <textarea class="form-control" id="np-procedencia" maxlength="300" rows="3" placeholder="Ej. Heredada de mis abuelos..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="np-direccion">¿Dónde está la antigüedad?</label>
+          <textarea class="form-control" id="np-direccion" maxlength="300" rows="3" placeholder="Calle, número, colonia, ciudad, estado y código postal"></textarea>
+          <p class="form-hint">Incluye calle y ciudad. Se guardará como pendiente de validar; la validación de coordenadas se habilitará más adelante.</p>
         </div>
       </div>
 
@@ -144,22 +157,29 @@
         <p class="eyebrow" style="margin-bottom:4px">Dimensiones (opcional)</p>
         <p style="font-size:1rem;color:var(--ink2);margin-bottom:10px">Ayudan al restaurador a evaluar tu pieza sin tenerla en sus manos.</p>
         <div class="grid-2" style="gap:0 16px">
-          <div class="form-group"><label class="form-label">Alto (cm)</label><input type="number" id="np-alto" class="form-control" placeholder="Ej. 80"></div>
-          <div class="form-group"><label class="form-label">Ancho (cm)</label><input type="number" id="np-ancho" class="form-control" placeholder="Ej. 50"></div>
-          <div class="form-group"><label class="form-label">Profundidad (cm)</label><input type="number" id="np-profundidad" class="form-control" placeholder="Ej. 40"></div>
-          <div class="form-group"><label class="form-label">Peso (kg)</label><input type="number" id="np-peso" class="form-control" placeholder="Ej. 15"></div>
+          <div class="form-group"><label class="form-label">Alto (cm)</label><input type="number" min="0.01" max="9999.99" step="0.01" id="np-alto" class="form-control" placeholder="Ej. 80"></div>
+          <div class="form-group"><label class="form-label">Ancho (cm)</label><input type="number" min="0.01" max="9999.99" step="0.01" id="np-ancho" class="form-control" placeholder="Ej. 50"></div>
+          <div class="form-group"><label class="form-label">Profundidad (cm)</label><input type="number" min="0.01" max="9999.99" step="0.01" id="np-profundidad" class="form-control" placeholder="Ej. 40"></div>
+          <div class="form-group"><label class="form-label">Peso (kg)</label><input type="number" min="0.01" max="9999.99" step="0.01" id="np-peso" class="form-control" placeholder="Ej. 15"></div>
         </div>
 
         <p class="eyebrow" style="margin:6px 0 4px">Fotografías (mínimo 3, máximo 10)</p>
-        <p style="font-size:1rem;color:var(--ink2);margin-bottom:10px">Sube fotos de frente, lado y parte posterior. Formatos JPG, PNG o WEBP, máximo 5 MB cada una.</p>
+        <p style="font-size:1rem;color:var(--ink2);margin-bottom:10px">Usa fotografías distintas de cada ángulo. JPG o PNG, hasta 10 MB y 25 megapíxeles cada una; menos de 50 MB en total.</p>
         <div class="form-group">
-          <input type="file" id="np-fotos" class="form-control" accept="image/jpeg,image/png,image/webp" multiple>
-          <div class="form-hint" id="np-fotos-hint"></div>
+          <label class="form-label" for="np-frente">Frente (obligatoria)</label>
+          <input type="file" id="np-frente" class="form-control" accept="image/jpeg,image/png">
+          <label class="form-label" for="np-lado">Lado (obligatoria)</label>
+          <input type="file" id="np-lado" class="form-control" accept="image/jpeg,image/png">
+          <label class="form-label" for="np-posterior">Parte posterior (obligatoria)</label>
+          <input type="file" id="np-posterior" class="form-control" accept="image/jpeg,image/png">
+          <label class="form-label" for="np-extras">Detalles adicionales (hasta 7)</label>
+          <input type="file" id="np-extras" class="form-control" accept="image/jpeg,image/png" multiple>
+          <div id="np-previews" class="modal-gallery" aria-label="Vista previa de fotografías"></div>
         </div>
       </div>
     </div>
 
-    <div id="np-error" class="form-error"></div>
+    <div id="np-error" class="form-error" role="alert"></div>
     <div class="modal-actions">
       <button class="btn btn-primary" id="np-submit" onclick="registrarNuevaPieza()">Registrar pieza</button>
       <button class="btn btn-ghost" onclick="Modal.close('modal-nueva-pieza')">Cancelar</button>
@@ -311,6 +331,7 @@
 <script th:src="@{/js/notificaciones.js}"></script>
 <script th:src="@{/js/bandeja-notificaciones.js}"></script>
 <script th:src="@{/js/modal.js}"></script>
+<script th:src="@{/js/captura-antiguedad.js}"></script>
 <script th:src="@{/js/restauradores-busqueda.js}"></script>
 <script th:src="@{/js/lightbox.js}"></script>
 <script th:src="@{/js/app.js}"></script>
@@ -494,90 +515,14 @@
   }
 
   // ── REGISTRAR NUEVA PIEZA ──────────────────────────────────────
-  function llenarSelect(id, labels, placeholder) {
-    const el = document.getElementById(id);
-    el.innerHTML = `<option value="">${placeholder}</option>` +
-            Object.entries(labels).map(([value, label]) => `<option value="${value}">${label}</option>`).join('');
-  }
-
-  function openNuevaPiezaModal() {
-    llenarSelect('np-tipo', TIPO_MUEBLE_LABELS, 'Selecciona el tipo de mueble');
-    llenarSelect('np-estilo', ESTILO_MUEBLE_LABELS, 'Selecciona (opcional)');
-    llenarSelect('np-material', MATERIAL_MUEBLE_LABELS, 'Selecciona (opcional)');
-    document.getElementById('np-danios').value = '';
-    document.getElementById('np-procedencia').value = '';
-    ['np-alto', 'np-ancho', 'np-profundidad', 'np-peso'].forEach(id => document.getElementById(id).value = '');
-    document.getElementById('np-fotos').value = '';
-    document.getElementById('np-fotos-hint').textContent = '';
-    document.getElementById('np-error').classList.remove('visible');
-    Modal.open('modal-nueva-pieza');
-  }
-
-  const TIPOS_FOTO_PERMITIDOS = ['image/jpeg', 'image/png', 'image/webp'];
-  const TAMANO_MAX_FOTO_BYTES = 5 * 1024 * 1024;
-
-  function validarFotos(archivos, minimo) {
-    if (archivos.length < minimo) {
-      return `Necesitas al menos ${minimo} fotografía${minimo === 1 ? '' : 's'}.`;
-    }
-    if (archivos.length > 10) {
-      return 'No puedes subir más de 10 fotografías.';
-    }
-    for (const archivo of archivos) {
-      if (!TIPOS_FOTO_PERMITIDOS.includes(archivo.type)) {
-        return `"${archivo.name}" no es JPG, PNG ni WEBP.`;
-      }
-      if (archivo.size > TAMANO_MAX_FOTO_BYTES) {
-        return `"${archivo.name}" supera los 5 MB permitidos.`;
-      }
-    }
-    return null;
-  }
-
-  async function registrarNuevaPieza() {
-    const tipoMueble = document.getElementById('np-tipo').value;
-    const errEl = document.getElementById('np-error');
-    if (!tipoMueble) {
-      errEl.textContent = 'Selecciona el tipo de mueble.';
-      errEl.classList.add('visible');
-      return;
-    }
-    const fotos = [...document.getElementById('np-fotos').files];
-    const errorFotos = validarFotos(fotos, 3);
-    if (errorFotos) {
-      errEl.textContent = errorFotos;
-      errEl.classList.add('visible');
-      return;
-    }
-
-    const btn = document.getElementById('np-submit');
-    btn.disabled = true;
-    try {
-      const nuevaAntiguedad = await Api.registrarAntiguedad({
-        tipoMueble,
-        estiloMueble: document.getElementById('np-estilo').value || null,
-        materialMueble: document.getElementById('np-material').value || null,
-        descripcionDaniosAntiguedad: document.getElementById('np-danios').value || null,
-        procedenciaMueble: document.getElementById('np-procedencia').value || null,
-        altoCmAntiguedad: document.getElementById('np-alto').value || null,
-        anchoCmAntiguedad: document.getElementById('np-ancho').value || null,
-        profundidadCmAntiguedad: document.getElementById('np-profundidad').value || null,
-        pesoKgAntiguedad: document.getElementById('np-peso').value || null,
-      }, fotos);
-      Modal.close('modal-nueva-pieza');
+  const capturaAntiguedad = CapturaAntiguedad.iniciar({
+    confirmada: async () => {
       Toast.show('Pieza registrada. Ya puedes buscar un restaurador.', 'success');
-      await cargarMisPiezas();
-      if (!misPiezas.some(p => p.antiguedadId === nuevaAntiguedad.antiguedadId)) {
-        Toast.show('La antigüedad se registró, pero no apareció en la lista. Actualiza la página y revisa la sesión.', 'error');
-      }
-      showSection('mis-piezas');
-    } catch (err) {
-      errEl.textContent = err.message;
-      errEl.classList.add('visible');
-    } finally {
-      btn.disabled = false;
+      await cargarMisPiezas(); showSection('mis-piezas');
     }
-  }
+  });
+  function openNuevaPiezaModal() { capturaAntiguedad.abrir(); }
+  function registrarNuevaPieza() { return capturaAntiguedad.guardar(); }
 
   // ── VER DETALLE DE PIEZA ────────────────────────────────────────
   let solicitudDetallePieza = 0;
@@ -608,8 +553,8 @@
           </div>
           <div>
             <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
-              <div class="meta-item"><div class="meta-label">Estilo</div><div class="meta-value">${estiloMuebleLabel(a.estiloMueble) || '—'}</div></div>
-              <div class="meta-item"><div class="meta-label">Material</div><div class="meta-value">${materialMuebleLabel(a.materialMueble) || '—'}</div></div>
+              <div class="meta-item"><div class="meta-label">Estilo</div><div class="meta-value">${Utils.escapeHtml(a.estiloMueble === 'OTRO' ? a.estiloOtro || 'Otro' : estiloMuebleLabel(a.estiloMueble) || '—')}</div></div>
+              <div class="meta-item"><div class="meta-label">Material</div><div class="meta-value">${Utils.escapeHtml(a.materialMueble === 'OTRO' ? a.materialOtro || 'Otro' : materialMuebleLabel(a.materialMueble) || '—')}</div></div>
               <div class="meta-item"><div class="meta-label">Restaurador</div><div class="meta-value">${Utils.escapeHtml(a.nombreCompletoRestaurador || 'Sin asignar')}</div></div>
               <div class="meta-item"><div class="meta-label">Dimensiones</div><div class="meta-value">${dim ? `${dim.altoCm ?? '—'} × ${dim.anchoCm ?? '—'} × ${dim.profundidadCm ?? '—'} cm` : 'No registradas'}</div></div>
             </div>
@@ -620,6 +565,7 @@
       `;
       Utils.mostrarFotosFinales(cont, a.fotosEstadoFinal);
       PrecioCatalogo.mostrar(cont, a);
+      CapturaAntiguedad.mostrarUbicacion(cont, a.ubicacion);
       const recoleccion = a.recoleccion;
       if (recoleccion) {
         Utils.mostrarGaleria(cont, recoleccion.fotos, `Evidencias de recolección · Intento ${recoleccion.numeroIntento}`);

@@ -15,6 +15,7 @@ import java.util.UUID;
 
 public interface AntiguedadRepository
         extends JpaRepository<Antiguedad, UUID> {
+    Optional<Antiguedad> findByPropietario_UsuariosIdAndSolicitudCapturaId(UUID propietarioId, UUID solicitudCapturaId);
 
     Optional<Antiguedad> findByPropietario_UsuariosIdAndProcedenciaMueble(
             UUID propietarioId, String procedenciaMueble);

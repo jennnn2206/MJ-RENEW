@@ -213,11 +213,13 @@
       cont.innerHTML = `<div class="modal-grid">
         <div>
           <p><strong>${tipoMuebleLabel(a.tipoMueble)}</strong></p>
-          <p><strong>Daños:</strong> ${a.descripcionDaniosAntiguedad || 'Sin descripción'}</p>
-          <p><strong>Procedencia:</strong> ${a.procedenciaMueble || 'Sin información'}</p>
+          <p><strong>Material:</strong> ${Utils.escapeHtml(a.materialMueble === 'OTRO' ? a.materialOtro || 'Otro' : materialMuebleLabel(a.materialMueble) || 'Sin información')}</p>
+          <p><strong>Estilo:</strong> ${Utils.escapeHtml(a.estiloMueble === 'OTRO' ? a.estiloOtro || 'Otro' : estiloMuebleLabel(a.estiloMueble) || 'Sin información')}</p>
+          <p><strong>Daños:</strong> ${Utils.escapeHtml(a.descripcionDaniosAntiguedad || 'Sin descripción')}</p>
+          <p><strong>Procedencia:</strong> ${Utils.escapeHtml(a.procedenciaMueble || 'Sin información')}</p>
         </div>
         <div>
-          ${fotos.length ? `<div class="modal-gallery">${fotos.map(url => `<img data-lightbox src="${url}" alt="Evidencia inicial">`).join('')}</div>`
+          ${fotos.length ? `<div class="modal-gallery">${fotos.map(url => `<img data-lightbox src="${Utils.escapeHtml(url)}" alt="Evidencia inicial">`).join('')}</div>`
                 : '<p style="color:var(--error)">Sin suficientes fotografías para evaluar (mínimo 3). Contacta al propietario antes de confirmar.</p>'}
         </div>
       </div>`;

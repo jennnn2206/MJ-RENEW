@@ -25,6 +25,14 @@ import java.util.List;
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @ExceptionHandler(com.mjrenew.mjrenew_backend.propietario.service.CapturaReutilizadaException.class)
+    public ResponseEntity<ErrorResponse> manejarCapturaReutilizada(RuntimeException ex) {
+        return construirRespuesta(HttpStatus.CONFLICT, ex.getMessage());
+    }
+    @ExceptionHandler(com.mjrenew.mjrenew_backend.nucleo.ubicacion.GeocodificacionNoDisponibleException.class)
+    public ResponseEntity<ErrorResponse> manejarGeocodificacionNoDisponible(RuntimeException ex) {
+        return construirRespuesta(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+    }
     @ExceptionHandler({com.mjrenew.mjrenew_backend.restaurador.service.PerfilDesactualizadoException.class,
             org.springframework.dao.OptimisticLockingFailureException.class})
     public ResponseEntity<ErrorResponse> manejarPerfilDesactualizado(RuntimeException ex) {

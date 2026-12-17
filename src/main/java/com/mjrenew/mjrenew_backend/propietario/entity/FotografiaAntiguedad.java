@@ -14,6 +14,10 @@ import java.util.UUID;
 @Entity
 @Table(name = "fotografias_antiguedad")
 public class FotografiaAntiguedad {
+    @Column(name = "angulo_captura", length = 20)
+    private String anguloCaptura;
+    public String getAnguloCaptura() { return anguloCaptura; }
+    public void setAnguloCaptura(String valor) { anguloCaptura = valor; }
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

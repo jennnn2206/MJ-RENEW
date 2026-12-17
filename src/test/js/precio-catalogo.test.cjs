@@ -28,7 +28,7 @@ async function abrir(t, opciones = {}) {
             function tipoMuebleLabel(v){return v} function estiloMuebleLabel(v){return v} function materialMuebleLabel(v){return v}
             function estadoAntiguedadInfo(){return {badge:'badge-green',label:'En catálogo'}}</script>
             <script src="/js/api.js"></script><script src="/js/utilidades.js"></script>
-            <script src="/js/modal.js"></script><script src="/js/precio-catalogo.js"></script><script>${detalleReal}</script></body>`);
+            <script src="/js/modal.js"></script><script src="/js/precio-catalogo.js"></script><script src="/js/captura-antiguedad.js"></script><script>${detalleReal}</script></body>`);
     await page.route('**/*', async route => {
         const url = new URL(route.request().url());
         if (url.hostname !== 'mjrenew.test') return route.abort();

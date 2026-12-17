@@ -31,6 +31,14 @@ public interface AntiguedadMapper {
     @Mapping(target = "restauracionInicioAntiguedad", ignore = true)
     @Mapping(target = "restauracionFinAntiguedad", ignore = true)
     @Mapping(target = "motivoRechazoEvaluacion", ignore = true)
+    @Mapping(target = "direccionValidada", ignore = true)
+    @Mapping(target = "ciudadUbicacion", ignore = true)
+    @Mapping(target = "estadoUbicacion", ignore = true)
+    @Mapping(target = "latitudUbicacion", ignore = true)
+    @Mapping(target = "longitudUbicacion", ignore = true)
+    @Mapping(target = "geocodificadaEn", ignore = true)
+    @Mapping(target = "fuenteGeocodificacion", ignore = true)
+    @Mapping(target = "huellaCaptura", ignore = true)
     Antiguedad toEntity(AntiguedadCreateRequest request);
 
     @Mapping(target = "antiguedadId", source = "antiguedad.antiguedadesId")
@@ -47,6 +55,8 @@ public interface AntiguedadMapper {
     @Mapping(target = "entregaPropietario", source = "entregaPropietario")
     @Mapping(target = "recoleccion", source = "recoleccion")
     @Mapping(target = "publicacionCatalogo", source = "publicacionCatalogo")
+    @Mapping(target = "ubicacion", ignore = true)
+    @Mapping(target = "fotografiasCaptura", ignore = true)
     AntiguedadDetalleResponse toDetalle(Antiguedad antiguedad, DimensionResponse dimension,
                                       List<String> fotosEstadoInicial, List<String> fotosEstadoFinal,
                                       EntregaPropietarioResponse entregaPropietario,

@@ -7,7 +7,7 @@ Cada paso se termina con implementación, integración necesaria, pruebas, docum
 | Paso | Alcance | Estado |
 | --- | --- | --- |
 | 1 | Perfiles y búsqueda de restauradores (RF-006/RF-007) | Cerrado en este avance: ver [criterios y pruebas](implementaciones/perfil-restaurador/CIERRE_PASO_1.md) |
-| 2 | Captura y ubicación de antigüedades | Pendiente; no iniciado |
+| 2 | Captura y ubicación de antigüedades (RF-008) | Captura y dirección implementadas; geocodificación aplazada por decisión de la usuaria. Ver [alcance y pruebas](implementaciones/captura-ubicacion/AVANCE_PASO_2.md) |
 | 3 | Pago y programación de recolección | Pendiente |
 | 4 | Restauración y entrega al propietario | Pendiente de revisar y cerrar los criterios faltantes; ya existe implementación |
 | 5 | Catálogo, compra y pagos de venta | Pendiente de cerrar criterios faltantes; ya existe implementación |

@@ -41,15 +41,18 @@ public class AntiguedadController {
     private final AntiguedadService antiguedadService;
     private final RestauradorService restauradorService;
     private final PrecioCatalogoService preciosCatalogo;
+    private final com.mjrenew.mjrenew_backend.propietario.service.RegistroAntiguedadService registro;
 
     public AntiguedadController(
             AntiguedadService antiguedadService,
             RestauradorService restauradorService,
-            PrecioCatalogoService preciosCatalogo
+            PrecioCatalogoService preciosCatalogo,
+            com.mjrenew.mjrenew_backend.propietario.service.RegistroAntiguedadService registro
     ) {
         this.antiguedadService = antiguedadService;
         this.restauradorService = restauradorService;
         this.preciosCatalogo = preciosCatalogo;
+        this.registro = registro;
     }
 
     @PostMapping(value = "/registrarAntiguedad", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -61,10 +64,10 @@ public class AntiguedadController {
     ) {
 
         AntiguedadDetalleResponse response =
-                antiguedadService.crear(
+                registro.registrar(
                         request,
                         fotos,
-                        principal.getUsuario()
+                        principal.getUsuario().getUsuariosId()
                 );
 
         return ResponseEntity
@@ -76,7 +79,7 @@ public class AntiguedadController {
     @PreAuthorize("hasRole('PROPIETARIO')")
     public ResponseEntity<Page<AntiguedadResumenResponse>>
     obtenerMisAntiguedades(
-            Pageable pageable,
+            @org.springframework.data.web.PageableDefault(sort = {"registradaEnAntiguedad", "antiguedadesId"}, direction = org.springframework.data.domain.Sort.Direction.DESC) Pageable pageable,
             @AuthenticationPrincipal UsuarioPrincipal principal
     ) {
 
