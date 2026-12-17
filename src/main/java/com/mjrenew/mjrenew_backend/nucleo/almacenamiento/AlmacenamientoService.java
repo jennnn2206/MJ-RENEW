@@ -44,6 +44,7 @@ public class AlmacenamientoService {
     private final S3Client s3Client;
     private final String endpoint;
     private final String bucket;
+    private final boolean gestionarBucket;
     private volatile boolean bucketInicializado;
 
     @Autowired
@@ -51,23 +52,30 @@ public class AlmacenamientoService {
             @Value("${minio.endpoint}") String endpoint,
             @Value("${minio.access-key}") String accessKey,
             @Value("${minio.secret-key}") String secretKey,
-            @Value("${minio.bucket}") String bucket
+            @Value("${minio.bucket}") String bucket,
+            @Value("${minio.region:us-east-1}") String region,
+            @Value("${minio.gestionar-bucket:true}") boolean gestionarBucket
     ) {
         this(S3Client.builder()
                 .endpointOverride(URI.create(endpoint))
-                .region(Region.US_EAST_1)
+                .region(Region.of(region))
                 .credentialsProvider(StaticCredentialsProvider.create(
                         AwsBasicCredentials.create(accessKey, secretKey)))
                 .forcePathStyle(true)
                 .overrideConfiguration(c -> c.apiCallTimeout(Duration.ofSeconds(30))
                         .apiCallAttemptTimeout(Duration.ofSeconds(10)))
-                .build(), endpoint, bucket);
+                .build(), endpoint, bucket, gestionarBucket);
     }
 
     AlmacenamientoService(S3Client s3Client, String endpoint, String bucket) {
+        this(s3Client, endpoint, bucket, true);
+    }
+
+    AlmacenamientoService(S3Client s3Client, String endpoint, String bucket, boolean gestionarBucket) {
         this.s3Client = s3Client;
         this.endpoint = endpoint.replaceAll("/+$", "");
         this.bucket = bucket;
+        this.gestionarBucket = gestionarBucket;
     }
 
     @PostConstruct
@@ -88,11 +96,14 @@ public class AlmacenamientoService {
                     .build());
         } catch (S3Exception e) {
             // Un error de credenciales o de conexión no demuestra que el bucket no exista.
-            if (e.statusCode() != 404) throw e;
+            if (e.statusCode() != 404 || !gestionarBucket) throw e;
             s3Client.createBucket(CreateBucketRequest.builder().bucket(bucket).build());
         }
-        s3Client.putBucketPolicy(PutBucketPolicyRequest.builder().bucket(bucket)
-                .policy(politicaLecturaPublica()).build());
+        // Neon configura public_read al crear el bucket; PutBucketPolicy no forma parte de su API S3.
+        if (gestionarBucket) {
+            s3Client.putBucketPolicy(PutBucketPolicyRequest.builder().bucket(bucket)
+                    .policy(politicaLecturaPublica()).build());
+        }
         bucketInicializado = true;
     }
 
@@ -110,6 +121,7 @@ public class AlmacenamientoService {
                             .bucket(bucket)
                             .key(nombreArchivo)
                             .contentType(archivo.getContentType())
+                            .cacheControl("public, max-age=86400, immutable")
                             .build(),
                     RequestBody.fromInputStream(contenido, archivo.getSize())
             );
