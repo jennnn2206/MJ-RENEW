@@ -16,3 +16,7 @@ Cada paso se termina con implementación, integración necesaria, pruebas, docum
 | 8 | Presentación y demostración | Después del cierre de lógica |
 
 El paso siguiente parte del código existente; no se reconstruyen módulos ya terminados. Antes de iniciarlo se fija su alcance y los criterios de aceptación. Un bloqueo se informa y queda registrado; no se declara cerrado un paso incompleto.
+
+## Adelanto solicitado para la demostración
+
+El 17 de diciembre de 2026 la usuaria solicitó publicar un enlace estable con Render y una base gratuita de Neon con datos demo. Este es el único bloque activo hasta verificar el enlace público. Se conservan la sección de cuentas demo y sus credenciales visibles en el login. La geocodificación sigue aplazada; los pasos 3 a 7 conservan su estado y no se declaran terminados por este despliegue.

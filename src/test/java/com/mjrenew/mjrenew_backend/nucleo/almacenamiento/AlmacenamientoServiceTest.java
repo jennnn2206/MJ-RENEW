@@ -55,6 +55,26 @@ class AlmacenamientoServiceTest {
     }
 
     @Test
+    void bucketAdministradoEnNeonNoIntentaCambiarPoliticasNiCrearOtro() {
+        servicio = new AlmacenamientoService(s3, "https://storage.test", "demo", false);
+        assertTrue(servicio.subirArchivo(foto(), "fotos-iniciales").startsWith("https://storage.test/demo/fotos-iniciales/"));
+        verify(s3).headBucket(any(HeadBucketRequest.class));
+        verify(s3, never()).createBucket(any(CreateBucketRequest.class));
+        verify(s3, never()).putBucketPolicy(any(PutBucketPolicyRequest.class));
+        verify(s3).putObject(argThat((PutObjectRequest r) -> "public, max-age=86400, immutable".equals(r.cacheControl())), any(RequestBody.class));
+    }
+
+    @Test
+    void bucketExternoAusenteNoSeRecreaComoPrivado() {
+        servicio = new AlmacenamientoService(s3, "https://storage.test", "demo", false);
+        when(s3.headBucket(any(HeadBucketRequest.class))).thenThrow(S3Exception.builder().statusCode(404).build());
+        assertThrows(AlmacenamientoNoDisponibleException.class, () -> servicio.subirArchivo(foto(), "fotos-iniciales"));
+        verify(s3, never()).createBucket(any(CreateBucketRequest.class));
+        verify(s3, never()).putBucketPolicy(any(PutBucketPolicyRequest.class));
+        verify(s3, never()).putObject(any(PutObjectRequest.class), any(RequestBody.class));
+    }
+
+    @Test
     void noIntentaCrearBucketAnteCredencialesRechazadas() {
         when(s3.headBucket(any(HeadBucketRequest.class))).thenThrow(S3Exception.builder().statusCode(403).build());
         assertDoesNotThrow(servicio::inicializarBucket);
