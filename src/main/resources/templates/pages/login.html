@@ -12,8 +12,8 @@
   <div class="auth-card">
     <div th:replace="~{fragmentos/logo-autenticacion :: logo-autenticacion('Antigüedades &amp; Restauración')}"></div>
 
-    <h3 style="font-size:1.3rem;color:var(--ink);margin-bottom:4px">Bienvenido de vuelta</h3>
-    <p style="font-size:1rem;color:var(--ink2);margin-bottom:24px">Accede a tu cuenta para continuar</p>
+    <h1 class="auth-title">Bienvenido de vuelta</h1>
+    <p class="auth-subtitle">Accede a tu cuenta para continuar</p>
 
     <form id="login-form" novalidate>
       <div class="form-group">
@@ -28,12 +28,12 @@
       </div>
 
       <p class="auth-help"><a th:href="@{/recuperar-contrasena}">Olvidé mi contraseña</a></p>
-      <div id="login-error" class="form-error" style="margin-bottom:12px"></div>
-      <div id="verificacion-pendiente" hidden style="margin-bottom:16px">
+      <div id="login-error" class="form-error auth-error-general"></div>
+      <div id="verificacion-pendiente" class="auth-verificacion" hidden>
         <a th:href="@{/verificar-correo}" id="reenviar-verificacion">Solicitar otro enlace de verificación</a>
       </div>
 
-      <button type="submit" class="btn btn-primary btn-lg" style="width:100%;justify-content:center" id="submit-btn">
+      <button type="submit" class="btn btn-primary btn-lg auth-submit" id="submit-btn">
         Iniciar sesión
       </button>
     </form>
@@ -61,11 +61,11 @@
       </div>
     </div>
 
-    <p style="text-align:center;font-size:1rem;color:var(--ink2)">
-      ¿No tienes cuenta? <a th:href="@{/registro}" style="color:var(--brown);font-weight:600">Regístrate gratis</a>
+    <p class="auth-pie">
+      ¿No tienes cuenta? <a th:href="@{/registro}" class="auth-enlace-fuerte">Regístrate gratis</a>
     </p>
-    <p style="text-align:center;margin-top:8px">
-      <a th:href="@{/}" style="font-size:1rem;color:var(--ink2)">← Volver al inicio</a>
+    <p class="auth-pie auth-pie-secundario">
+      <a th:href="@{/}">← Volver al inicio</a>
     </p>
   </div>
 </div>
