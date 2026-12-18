@@ -8,8 +8,8 @@
 /* ─── VARIABLES ─────────────────────────────────────────── */
 :root {
   /* Paleta MJ Renew */
-  --color-cafe:        #7A3218;  /* acción principal */
-  --color-cafe-hover:  #5F2611;
+  --color-cafe:        var(--cafe-principal);        /* acción principal: café tierra #704214 */
+  --color-cafe-hover:  var(--cafe-principal-hover);  /* #5C3510 */
   --color-dorado:      #B8882E;  /* solo detalles: líneas, adornos */
   --color-crema:       #FAF6EE;  /* fondo de página */
   --color-oscuro:      #1C1209;  /* texto principal */
@@ -17,6 +17,12 @@
   --color-linea:       #E5D9C5;  /* separadores */
   --color-etiqueta:    #F2E8D6;  /* fondos suaves */
   --color-superficie:  #FFFDF9;  /* tarjetas y paneles */
+
+  /* Cafés neutros, sin tono rojizo */
+  --cafe-principal:       #704214;  /* sepia / café tierra */
+  --cafe-principal-hover: #5C3510;
+  --cafe-oscuro:          #3B2A1A;
+  --cafe-oscuro-claro:    #4A3320;
 
   /* Textos y bordes (contraste AA comprobado) */
   --texto-principal:   var(--color-oscuro);
@@ -43,7 +49,7 @@
   --ancho-lectura:  65ch;
 
   /* Foco visible */
-  --anillo-foco: 0 0 0 3px rgba(122, 50, 24, 0.22);
+  --anillo-foco: 0 0 0 3px rgba(112, 66, 20, 0.25);
 
   /* Alias históricos: el código y el JS existentes los usan, no se renombran */
   --bg:     var(--color-crema);
@@ -175,7 +181,7 @@ p  { color: var(--ink2); line-height: 1.7; max-width: var(--ancho-lectura); }
 .btn-gold:hover {
   background: var(--color-cafe-hover);
   border-color: var(--color-cafe-hover);
-  box-shadow: 0 4px 14px rgba(122,50,24,0.22);
+  box-shadow: 0 4px 14px rgba(112,66,20,0.25);
 }
 /* Secundarios: solo borde */
 .btn-secondary,
@@ -614,7 +620,7 @@ p  { color: var(--ink2); line-height: 1.7; max-width: var(--ancho-lectura); }
   align-items: center;
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, var(--color-oscuro) 0%, var(--color-cafe-medio) 45%, var(--color-cafe) 100%);
+  background: linear-gradient(135deg, var(--color-oscuro) 0%, var(--cafe-oscuro-claro) 100%);
 }
 .hero-bg {
   position: absolute;
@@ -652,6 +658,19 @@ p  { color: var(--ink2); line-height: 1.7; max-width: var(--ancho-lectura); }
   line-height: 1.8;
 }
 .hero-actions { display: flex; gap: 14px; flex-wrap: wrap; }
+/* Botón principal del hero: café tierra, sin rojo */
+.hero-actions .btn-gold,
+.hero-actions .btn-primary {
+  background: var(--cafe-principal);
+  border-color: var(--cafe-principal);
+  color: var(--color-crema);
+}
+.hero-actions .btn-gold:hover,
+.hero-actions .btn-primary:hover {
+  background: var(--cafe-principal-hover);
+  border-color: var(--cafe-principal-hover);
+  box-shadow: 0 4px 14px rgba(28,18,9,0.35);
+}
 .hero-scroll {
   position: absolute;
   bottom: 32px;
@@ -699,7 +718,7 @@ p  { color: var(--ink2); line-height: 1.7; max-width: var(--ancho-lectura); }
   margin: 0 auto 16px;
   position: relative;
   z-index: 2;
-  box-shadow: 0 4px 16px rgba(122,50,24,0.22);
+  box-shadow: 0 4px 16px rgba(112,66,20,0.25);
 }
 .step-item h4 {
   font-family: var(--fuente-titulos);
@@ -1117,7 +1136,7 @@ p  { color: var(--ink2); line-height: 1.7; max-width: var(--ancho-lectura); }
   -webkit-appearance: none;
   appearance: none;
   padding: 8px 30px 8px 12px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%237A3218' stroke-width='1.6' d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%23704214' stroke-width='1.6' d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
   background-size: 11px;
